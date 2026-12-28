@@ -17,21 +17,20 @@ export class Outside {
    sc.add(this.sun,this.sky,rim);
    sc.fog=new T.FogExp2(0xc0dcfa,.0061);
    this.imgs=imgs;
-   this.maps={};
    sc.environmentIntensity=.46;
  }
  draw(s,zoom){
-    const {idx,profile,panX,panY,w,h,time,distance}=s,ar=w/h;
+    const {profile,panX,panY,w,h,time,distance}=s,ar=w/h;
     let c=this.cam,scene=this.world;
-    if(!this.maps[idx]){
-     const t=this.maps[idx]=new T.Texture(this.imgs[profile.src]);
+    if(scene.environment?.image!==this.imgs[profile.src]){
+     scene.environment?.dispose();
+     const t=scene.environment=new T.Texture(this.imgs[profile.src]);
      t.colorSpace=T.SRGBColorSpace;t.mapping=T.EquirectangularReflectionMapping;t.needsUpdate=true;
     }
-    scene.environment=this.maps[idx];
-    this.sun.color.set(idx===4?0xffb978:0xffefd8);
-    this.sun.intensity=idx===4?1.83:2.13;
-    this.sky.intensity=idx===4?.82:1.15;
-    scene.fog.color.set(idx===4?0xffd5b2:0xc0dcfa);
+    this.sun.color.set(profile.dusk?0xffb978:0xffefd8);
+    this.sun.intensity=profile.dusk?1.83:2.13;
+    this.sky.intensity=profile.dusk?.82:1.15;
+    scene.fog.color.set(profile.dusk?0xffd5b2:0xc0dcfa);
     this.track.update(distance);
     let arc=.62+panX*.98;
     arc=Math.max(.24,arc);

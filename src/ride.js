@@ -3,10 +3,11 @@ import {RideScene} from './scenery.js';
 import {Outside} from './outside.js';
 import {LightRide} from './light.js';
 
-import {createJourney,profiles} from './journey.js';
+import {createJourney,routes} from './journey.js';
 const journey=createJourney();
 const $=id=>document.getElementById(id);
-const app=$('app'), screen=$('screen'), camera=$('cameraMenu'), route=$('routeMenu'), seek=$('seek');
+const app=$('app'), screen=$('screen'), camera=$('cameraMenu'), places=$('routeMenu'), seek=$('seek');
+const lines=$('lineMenu'),menus=[[lines,$('lineBtn')],[places,$('place')],[camera,$('cameraBtn')]];
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let playing=!reduce, immersive=false, muted=true, seekActive=false, transition=null;
 let renderer, basic, scene, exterior;
@@ -18,46 +19,74 @@ const s={...journey.read(),view:0,panX:0,panY:0,w:0,h:0,dim:0};
 const icon=(id,node,label)=>{const b=$(id);b.querySelector('use').setAttribute('href','#'+node); b.setAttribute('aria-label',label);b.dataset.hint=label};
 const check='<svg class="check"><use href="#check"/></svg>';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-let messageTimer;
+let messageTimer,approaching=false;
 function say(label){
  const m=$('message');m.textContent=label;m.style.opacity=1;clearTimeout(messageTimer);
  messageTimer=setTimeout(()=>m.style.opacity=0,1800);
 }
-function close(){route.hidden=camera.hidden=true;$('cameraBtn').setAttribute('aria-expanded','false');$('place').setAttribute('aria-expanded','false')}
+function close(){
+ for(const [menu,button] of menus){
+   if(menu.contains(document.activeElement))button.focus({preventScroll:true});
+   menu.hidden=true;
+   button.setAttribute('aria-expanded','false');
+ }
+}
 function toggle(menu,button){
  const wasClosed=menu.hidden;close();menu.hidden=!wasClosed;button.setAttribute('aria-expanded',String(wasClosed));
- if(wasClosed)menu.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+ if(wasClosed){
+   const selected=menu.querySelector('[aria-pressed=true]');
+   selected?.scrollIntoView({block:'nearest'});
+   if(button.matches(':focus-visible'))selected?.focus({preventScroll:true});
+ }
 }
 function clean(value){
  close();immersive=value;app.classList.toggle('clear',immersive);
  $('ui').inert=immersive;
 }
+const endpoints=r=>r.from+' → '+r.to;
+function reflectRoute(){
+ const {route,nextRoute}=s;
+ $('origin').textContent=route.from;
+ $('destination').textContent=route.to;
+ $('lineBtn').setAttribute('aria-label',route.name+' · '+endpoints(route)+' · 노선 선택');
+ lines.querySelectorAll('button').forEach((b,i)=>{
+   b.setAttribute('aria-pressed',String(routes[i]===route));
+   b.querySelector('.upNext').hidden=routes[i]!==nextRoute;
+ });
+ places.querySelectorAll('button').forEach((b,i)=>{
+   const p=route.profiles[i];
+   b.querySelector('img').src=asset(p.src+'.webp');
+   b.querySelector('span').textContent=p.name;
+ });
+}
 function reflect(){
  const i=s.idx,p=s.profile;
  $('name').textContent=p.name;
  $('place').setAttribute('aria-label',p.name+' · 풍경 선택');
- route.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+ places.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+ const nextLabel=i===s.route.profiles.length-1?'다음 열차':'다음 풍경';
+ $('nextBtn').setAttribute('aria-label',nextLabel);$('nextBtn').dataset.hint=nextLabel;
  camera.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===s.view)));
  icon('play',playing?'pause':'triangle',playing?'일시 정지':'재생');
  icon('sound',muted?'mute':'volume',muted?'소리 켜기':'소리 끄기');
  $('sound').setAttribute('aria-pressed',String(!muted));
- screen.setAttribute('aria-label',p.name+' · '+camera.querySelector('[aria-pressed=true]').textContent+' 시점. 드래그하여 둘러보기, 탭하여 조작부 숨기기');
+ screen.setAttribute('aria-label',s.route.name+' · '+p.name+' · '+camera.querySelector('[aria-pressed=true]').textContent+' 시점. 드래그하여 둘러보기, 탭하여 조작부 숨기기');
  dirty=true;
 }
 function progress(){
  const value=1000*(s.idx+s.pos);
  if(!seekActive)seek.value=Math.floor(value);
- seek.parentElement.style.setProperty('--at',value/50+'%');
+ seek.parentElement.style.setProperty('--at',value/(10*s.route.profiles.length)+'%');
  seek.setAttribute('aria-valuetext',s.profile.name+' '+Math.floor(s.pos*100)+'%');
  $('velocity').textContent=Math.round(s.speed);
 }
 function sampleJourney(){
- const previous=s.idx;
+ const previous=s.profile,previousRoute=s.route;
  Object.assign(s,journey.read());
  const elapsed=s.pos*s.profile.duration,remaining=s.profile.duration-elapsed;
  const tunnel=s.view!==2&&renderer&&!reduce;
  const enterTunnel=tunnel&&s.idx>0;
- const exitTunnel=tunnel&&s.idx<profiles.length-1;
+ const exitTunnel=tunnel&&s.idx<s.route.profiles.length-1;
  const shade=Math.max(exitTunnel?clamp((1.02-remaining)*4,0,1):0,
                       s.entered&&enterTunnel?clamp((1.12-elapsed)*3,0,1):0);
  s.dim=shade*shade*(3-2*shade);
@@ -66,7 +95,14 @@ function sampleJourney(){
                             s.entered&&!enterTunnel?elapsed:Infinity);
  const opacity=!reduce&&fadeSeconds<.186?String(fadeSeconds/.186):'';
  if(screen.style.opacity!==opacity)screen.style.opacity=opacity;
- if(previous!==s.idx)reflect();
+ if(previousRoute!==s.route){
+   reflectRoute();
+   if(!immersive)say(s.route.name+' · '+endpoints(s.route));
+ }
+ const arriving=s.idx===s.route.profiles.length-1&&remaining<5;
+ if(arriving&&!approaching&&playing&&!seekActive&&!immersive)say('다음 열차 · '+endpoints(s.nextRoute));
+ approaching=arriving;
+ if(previous!==s.profile)reflect();
 }
 function fade(fn){
  close();
@@ -76,7 +112,13 @@ function fade(fn){
 }
 function jump(i){
  if(transition||i===s.idx){close();return}
+ if(i===s.route.profiles.length){board(s.nextRoute);return}
  journey.seek(i,.012);
+ fade(()=>{dirty=true});
+}
+function board(route){
+ if(transition){close();return}
+ journey.selectRoute(route);
  fade(()=>{dirty=true});
 }
 function view(i){
@@ -131,15 +173,20 @@ function resizedFull(){
  resize();
 }
 function bind(){
- profiles.forEach((p,i)=>{
-   let b=document.createElement('button');
-   b.innerHTML='<img alt="">'+p.name+check;
-   b.firstChild.src=asset(p.src+'.webp');
-   b.onclick=()=>jump(i);route.append(b);
+ routes.forEach(r=>{
+   const b=document.createElement('button');
+   b.innerHTML='<img alt=""><span><small>'+r.name+'</small>'+endpoints(r)+'</span><span class="upNext">다음 열차</span>'+check;
+   b.firstChild.src=asset(r.profiles[0].src+'.webp');
+   b.onclick=()=>board(r);lines.append(b);
  });
+ s.route.profiles.forEach((p,i)=>{
+   const b=document.createElement('button');
+   b.innerHTML='<img alt=""><span></span>'+check;
+   b.onclick=()=>jump(i);places.append(b);
+ });
+ reflectRoute();
  camera.querySelectorAll('button').forEach((b,i)=>{b.innerHTML+=check;b.onclick=()=>view(i)});
- $('cameraBtn').onclick=()=>toggle(camera,$('cameraBtn'));
- $('place').onclick=()=>toggle(route,$('place'));
+ for(const [menu,button] of menus)button.onclick=()=>toggle(menu,button);
  $('play').onclick=togglePlay;
  $('sound').onclick=sound;
  $('full').onclick=full;
@@ -148,7 +195,7 @@ function bind(){
  document.addEventListener('fullscreenchange',resizedFull);
  document.addEventListener('webkitfullscreenchange',resizedFull);
  document.addEventListener('pointerdown',e=>{
-   if(!e.target.closest('.menu, #place, #cameraBtn,#screen'))close()
+   if(!e.target.closest('.menu, [aria-controls], #screen'))close()
  });
  seek.oninput=()=>{
    const t=Number(seek.value)/1000;
@@ -164,12 +211,13 @@ function bind(){
  window.addEventListener('pointercancel',finishSeek);
  seek.onpointermove=e=>{
    const rect=seek.getBoundingClientRect(),x=clamp(e.clientX-rect.left,0,rect.width-1);
-   $('seekLabel').textContent=profiles[Math.floor(5*x/rect.width)].name;
+   const profiles=s.route.profiles;
+   $('seekLabel').textContent=profiles[Math.floor(profiles.length*x/rect.width)].name;
    $('seekLabel').style.left=clamp(x,43,rect.width-43)+'px';
  };
  let drag=null;
  screen.addEventListener('pointerdown',e=>{
-   if(!route.hidden||!camera.hidden){close();return}
+   if(menus.some(([menu])=>!menu.hidden)){close();return}
    if(!e.isPrimary||e.button!==0)return;
    screen.setPointerCapture(e.pointerId);
    drag={x:e.clientX,y:e.clientY,l:targetX,t:targetY,moved:false};
@@ -192,6 +240,14 @@ function bind(){
  screen.addEventListener('wheel',e=>{if(s.view!==2)return;zoom=clamp(zoom+e.deltaY*.00065,.75,1.32);dirty=true},{passive:true});
  document.addEventListener('keydown',e=>{
    if(e.metaKey||e.altKey||e.ctrlKey)return;
+   const menu=e.target.closest('.menu');
+   if(menu&&['ArrowDown','ArrowUp'].includes(e.key)){
+     e.preventDefault();
+     const items=[...menu.querySelectorAll('button:not([hidden])')];
+     const step=e.key==='ArrowDown'?1:-1;
+     items[(items.indexOf(e.target)+step+items.length)%items.length].focus();
+     return;
+   }
    if(e.target===seek&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
    if(e.code==='Space'&&e.target.closest('button')&&e.target.matches(':focus-visible'))return;
    const key=e.key.toLowerCase();
@@ -200,6 +256,11 @@ function bind(){
    else if(key==='arrowright')jump(s.idx+1);
    else if(key==='arrowleft')jump(s.idx-1);
    else if(key==='m')sound();
+   else if(key==='r'){
+     if(immersive)clean(false);
+     toggle(lines,$('lineBtn'));
+     if(!lines.hidden)lines.querySelector('[aria-pressed=true]').focus();
+   }
    else if(key==='f')full();
    else if(key==='h')clean(!immersive);
    else if(key==='c')view((s.view+1)%3);
@@ -247,6 +308,14 @@ function animate(t){
  const f=1-Math.exp(-dt*12);
  s.panX+=(targetX-s.panX)*f;s.panY+=(targetY-s.panY)*f;
  if(dirty||t-updates>100){progress();updates=t}
+ const img=imgs[s.profile.src];
+ if(!img.complete||!img.naturalWidth){
+   if(dirty)$('loading').textContent=img.complete?'풍경을 불러오지 못했습니다':'풍경을 불러오는 중';
+   $('loading').hidden=false;
+   dirty=false;
+   return;
+ }
+ if(!$('loading').hidden)$('loading').hidden=true;
  if(renderer){
    scene.draw(renderer,s);
    if(s.view===2)exterior.draw(s,zoom);
@@ -260,10 +329,19 @@ function fallback(){
  resize();reflect();
 }
 async function start(){
- const files=['cabin','portrait','square','trees',...profiles.map(p=>p.src)];
- await Promise.all(files.map(async k=>{
-    let img=imgs[k]=new Image();img.src=asset(k+'.webp');await img.decode()
- }));
+ // Only the departure view and shared cabin textures block the first frame.
+ const files=['cabin','portrait','square','trees',s.profile.src];
+ function load(k,priority){
+   const img=imgs[k]=new Image();
+   img.fetchPriority=priority;
+   img.onload=img.onerror=()=>{if(s.profile.src===k)dirty=true};
+   img.src=asset(k+'.webp');
+   return img;
+ }
+ await Promise.all(files.map(k=>load(k,'high').decode()));
+ for(const r of [s.route,...routes]){
+   for(const p of r.profiles)if(!imgs[p.src])load(p.src,r===s.route?'auto':'low');
+ }
  const canvas=document.createElement('canvas');
  if(canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})){
    try{

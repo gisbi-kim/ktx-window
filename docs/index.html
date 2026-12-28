@@ -4,11 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#171512">
-<title>KTX 창가 여행 · 서울에서 부산까지</title>
-<meta name="description" content="창가에 앉아 물결, 들녘과 산자락이 흐르는 모습을 바라보세요. 서울에서 부산까지 다섯 가지 가상 풍경을 지나는 KTX 여행입니다.">
+<title>KTX 창가 여행 · 경부선 · 호남선 · 강릉선 · 전라선</title>
+<meta name="description" content="네 개의 KTX 노선에서 강릉 바다와 평창 고원, 순천만, 목포대교 등 스무 곳의 가상 풍경을 감상하세요. 종착지에 도착하면 다음 열차로 여행이 이어집니다.">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css">
-<link rel="preload" href="assets/seoul.webp" as="image">
+<link rel="stylesheet" href="style.css?v=routes">
 <link rel="preload" href="assets/cabin.webp" as="image" media="(min-aspect-ratio: 1/1)">
 <link rel="preload" href="assets/portrait.webp" as="image" media="(max-aspect-ratio: 1/1)">
 </head>
@@ -31,15 +30,18 @@
 <symbol id="triangle" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.4 4.6a1.5 1.5 0 0 1 2.3-1.25l11.9 7.38a1.5 1.5 0 0 1 0 2.54l-11.9 7.38a1.5 1.5 0 0 1-2.3-1.25z"/></symbol>
 </defs></svg>
 <main id="app">
-<div id="screen" role="img" aria-label="KTX 창가에서 바라보는 가상의 경부선 풍경"></div>
+<div id="screen" role="img" aria-label="KTX 창가에서 바라보는 가상 풍경"></div>
 <div id="transition"></div>
+<div id="loading" role="status" hidden></div>
 <div id="ui">
 <header>
 <div class="identity">
 <svg class="logo" viewBox="0 0 105 35" aria-label="KTX" role="img">
 <path fill="white" d="M0 33 9.8 3H22l-4.2 12L31 3h14L27.2 18.2 36.9 33H22.1l-6.7-10.9L12 33zm44-30h30l-2.8 8H61L53.8 33H41.4l7.3-22H35z"/><path fill="white" d="m72.7 3 6.2 14.2L60.4 33h13.3l9.7-8.6L87 33h13.1l-7.8-16.1L104 6.2 98 5 88 11.3 84.2 3z"/><path fill="#70c8ff" d="M62.8 30.8Q85 6.2 105 .3L83 17.9Z"/></svg>
 <span class="rule"></span>
-<h1>서울<svg viewBox="0 0 27 14"><path d="M1 7h24m-6-5 6 5-6 5"/></svg>부산</h1>
+<h1><button class="glass" id="lineBtn" aria-label="노선 선택" aria-controls="lineMenu" aria-expanded="false" aria-keyshortcuts="R">
+<span id="origin"></span><svg viewBox="0 0 27 14"><path d="M1 7h24m-6-5 6 5-6 5"/></svg><span id="destination"></span>
+<svg class="carat"><use href="#chevron"/></svg></button></h1>
 </div>
 <div class="tools">
 <button class="glass circle" id="sound" aria-label="소리 켜기" data-hint="소리 켜기" aria-pressed="false"><svg><use href="#mute"/></svg></button>
@@ -55,10 +57,11 @@
 <button id="play" aria-label="일시 정지" data-hint="일시 정지"><svg><use href="#pause"/></svg></button>
 <button id="nextBtn" aria-label="다음 풍경" data-hint="다음 풍경"><svg><use href="#next"/></svg></button>
 </div>
-<button class="glass" id="place" aria-label="풍경 선택" aria-controls="routeMenu" aria-expanded="false"><svg><use href="#pin"/></svg><span id="name">서울 한강</span><svg class="carat"><use href="#chevron"/></svg></button>
+<button class="glass" id="place" aria-label="풍경 선택" aria-controls="routeMenu" aria-expanded="false"><svg><use href="#pin"/></svg><span id="name"></span><svg class="carat"><use href="#chevron"/></svg></button>
 </div>
 <div class="journey"><div id="track"><div id="progress"></div><i></i><i></i><i></i><i></i><b id="knob"></b></div><input id="seek" type="range" min="0" max="4999" step="1" value="0" autocomplete="off" aria-label="여행 구간 탐색"><output id="seekLabel"></output></div>
 </footer>
+<section class="menu" id="lineMenu" hidden aria-label="노선 선택"><h2>노선 선택</h2></section>
 <section class="menu" id="cameraMenu" hidden aria-label="시점 선택">
 <h2>시점 선택</h2>
 <button data-view="0"><svg><use href="#seat"/></svg>창가 좌석</button>
@@ -70,6 +73,6 @@
 <div id="message" role="status"></div>
 <div id="start"><span> KTX </span><div></div></div>
 </main>
-<script defer src="ride.js?v=journey-clock"></script>
+<script defer src="ride.js?v=routes"></script>
 </body>
 </html>

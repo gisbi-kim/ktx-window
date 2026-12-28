@@ -1,18 +1,55 @@
-export const profiles=[
- {name:'서울 한강',src:'seoul',edge:.598,water:true,speed:112,duration:27},
- {name:'아산 들녘',src:'fields',edge:.627,water:false,speed:286,duration:38},
- {name:'소백산 자락',src:'hills',edge:.647,water:false,speed:263,duration:34},
- {name:'낙동강',src:'river',edge:.575,water:true,speed:295,duration:32},
- {name:'부산 앞바다',src:'sunset',edge:.608,water:true,speed:128,duration:31}
+// All services share five equal-width stops on the scrubber. Each stop's
+// duration in seconds is independent of the local speed of the scenery.
+const durations=[27,38,34,32,31];
+const starts=[0];
+for(const duration of durations)starts.push(starts[starts.length-1]+duration);
+export const cycleSeconds=starts[starts.length-1];
+
+function line(name,from,to,stops){
+ const profiles=stops.map((p,i)=>({...p,duration:durations[i]}));
+ return {name,from,to,profiles};
+}
+export const routes=[
+ line('경부선','서울','부산',[
+   {name:'서울 한강',src:'seoul',edge:.598,water:true,speed:112,span:.385},
+   {name:'아산 들녘',src:'fields',edge:.627,speed:286,span:.588},
+   {name:'소백산 자락',src:'hills',edge:.647,speed:263},
+   {name:'낙동강',src:'river',edge:.575,water:true,speed:295,span:.49},
+   {name:'부산 앞바다',src:'sunset',edge:.608,water:true,speed:128,dusk:true}
+ ]),
+ line('호남선','용산','목포',[
+   {name:'여의도 한강',src:'yongsan',edge:.598,water:true,speed:108,span:.40},
+   {name:'공주 금강',src:'gongju',edge:.72,water:true,speed:278},
+   {name:'정읍 내장산',src:'jeongeup',edge:.655,speed:296,autumn:true},
+   {name:'나주 평야',src:'naju',edge:.663,speed:232},
+   {name:'목포대교',src:'mokpo',edge:.612,water:true,speed:118,dusk:true}
+ ]),
+ line('강릉선','강릉','서울',[
+   {name:'강릉 바다',src:'gangneung',edge:.57,water:true,speed:122,span:.41},
+   {name:'평창 고원',src:'pyeongchang',edge:.69,speed:237},
+   {name:'횡성 산자락',src:'hoengseong',edge:.676,speed:243},
+   {name:'양평 두물머리',src:'yangpyeong',edge:.635,water:true,speed:183},
+   {name:'서울 야경',src:'namsan',edge:.61,water:true,speed:104,dusk:true}
+ ]),
+ line('전라선','여수','용산',[
+   {name:'여수항',src:'yeosu',edge:.62,water:true,speed:99,span:.4},
+   {name:'순천만',src:'suncheon',edge:.68,speed:152},
+   {name:'구례 섬진강',src:'seomjin',edge:.644,water:true,speed:174},
+   {name:'전주 한옥마을',src:'jeonju',edge:.68,water:true,speed:131},
+   {name:'이촌 한강',src:'ichon',edge:.655,water:true,speed:106,dusk:true}
+ ])
 ];
 
-const starts=[0];
-for(const profile of profiles)starts.push(starts[starts.length-1]+profile.duration);
-export const cycleSeconds=starts[profiles.length];
-
-// Keep a playback anchor, independent of both animation frames and the audio loop.
-export function createJourney(now=()=>performance.now()){
- let offsetMs=0, startedAt=null, lastSeek=0;
+// Shuffle once per visit. Even when a tab sleeps through several trains,
+// a single elapsed-time lookup finds the same service as continuous playback.
+export function createJourney(now=()=>performance.now(),random=Math.random){
+ const order=routes.slice();
+ for(let i=order.length-1;i>0;i--){
+   const j=Math.floor(random()*(i+1));
+   [order[i],order[j]]=[order[j],order[i]];
+ }
+ const routeMs=cycleSeconds*1000;
+ let offsetMs=0,startedAt=null,lastSeek=0;
  function position(at){
    return offsetMs+(startedAt===null?0:Math.max(0,at-startedAt));
  }
@@ -22,24 +59,33 @@ export function createJourney(now=()=>performance.now()){
    offsetMs=position(at);
    startedAt=run?at:null;
  }
+ function reset(ms,at){
+   lastSeek=offsetMs=ms;
+   if(startedAt!==null)startedAt=at;
+ }
+ function selectRoute(route){
+   const index=order.indexOf(route);
+   if(index<0)throw new RangeError('Unknown route');
+   reset(index*routeMs,now());
+ }
  function seek(index,fraction=0){
-   const i=(index+profiles.length)%profiles.length;
-   lastSeek=starts[i]+profiles[i].duration*fraction;
-   offsetMs=lastSeek*1000;
-   if(startedAt!==null)startedAt=now();
+   const at=now(),train=Math.floor(position(at)/routeMs);
+   const i=(index+durations.length)%durations.length;
+   reset(train*routeMs+(starts[i]+durations[i]*fraction)*1000,at);
  }
  function read(){
-   const ms=position(now());
-   const time=(ms%(cycleSeconds*1000))/1000;
-   const idx=profiles.findIndex((_,i)=>time<starts[i+1]);
-   const profile=profiles[idx],start=starts[idx],elapsed=time-start;
+   const ms=position(now()),train=Math.floor(ms/routeMs);
+   const route=order[train%order.length],nextRoute=order[(train+1)%order.length];
+   const time=(ms%routeMs)/1000;
+   const idx=durations.findIndex((_,i)=>time<starts[i+1]);
+   const profile=route.profiles[idx],start=starts[idx],elapsed=time-start;
    const speed=profile.speed+2.6*Math.sin(.33*time)+1.05*Math.sin(.74*time);
    // Integrate both speed variations so skipped frames give exactly the same scenery.
    const distance=(elapsed*profile.speed+
      2.6/.33*(Math.cos(.33*start)-Math.cos(.33*time))+
      1.05/.74*(Math.cos(.74*start)-Math.cos(.74*time)))/3.6;
-   const entered=ms>=cycleSeconds*1000||start>lastSeek;
-   return {idx,profile,pos:elapsed/profile.duration,time,speed,distance,entered};
+   const entered=train*routeMs+start*1000>lastSeek;
+   return {route,nextRoute,idx,profile,pos:elapsed/profile.duration,time,speed,distance,entered};
  }
- return {read,seek,setRunning};
+ return {read,seek,setRunning,selectRoute};
 }

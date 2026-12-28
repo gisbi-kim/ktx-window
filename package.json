@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "서울에서 부산까지 다섯 풍경을 지나는 KTX 창가 여행 시뮬레이션",
+  "description": "경부선, 호남선, 강릉선, 전라선의 스무 풍경을 지나는 KTX 창가 여행 시뮬레이션",
   "scripts": {
     "build": "esbuild src/ride.js --platform=browser --bundle --minify --target=es2021 --legal-comments=none --outfile=docs/ride.js",
     "test": "node test.mjs"

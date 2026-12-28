@@ -40,8 +40,10 @@ void main(){
     vec3 s2=sampleLand(vec2(u2-blur,t))+sampleLand(vec2(u2+blur,t))+sampleLand(vec2(u2,t))*1.5;
     vec3 nearField=mix(s1,s2,smoothstep(.06,.94,a))/3.5;
     if(sea>.5){
-       float spark=sin(st.y*311.+time*2.)*.0013+cos(st.y*173.-time)*.0007;
-       vec3 water=sampleLand(vec2(st.x+spark*4.,t+spark));
+       // Small local ripples keep the reflected skyline recognizable.
+       float spark=sin(st.y*337.+time*2.+st.x*25.)*.00038
+                   +cos(st.y*581.-time+st.x*41.)*.00027;
+       vec3 water=sampleLand(vec2(st.x+spark*2.,t+spark));
        nearField=mix(nearField,water,stage<.5||night>.1?.93:.66);
     }else{
        // Fine breaks and patches of shade in near rice paddies.
@@ -164,7 +166,7 @@ void main(){
 const sceneryFrag=`
  uniform sampler2D atlas;
  uniform vec2 slice;
- uniform float blurSize,tone,night,pole;
+ uniform float blurSize,tone,night,pole,autumn;
  varying vec2 v;
  vec4 sprite(float u) {
     vec2 coord=vec2(slice.x+clamp(u,0.,1.)*slice.y,v.y);
@@ -191,6 +193,7 @@ const sceneryFrag=`
        a.a=max(a.a,shadow*.47);
     }
     if(a.a<.003)discard;
+    if(autumn>.5 && pole<.5)a.rgb=mix(a.rgb,vec3(a.g*1.29,a.g*.55,a.b*.7),.79);
     a.rgb*=mix(vec3(1.),vec3(.85,.65,.55),night)*tone;
     gl_FragColor=a;
  }`;
@@ -230,6 +233,7 @@ export class RideScene{
   for(let key of ['travel','stage','time','edge','skySpan','level','sea','zoom','aspect','frame','center','night','outer','turn','dim','phone','scaleCab'])u[key]={value:0};
   for(let key of ['shake','look','cover'])u[key]={value:new T.Vector2()};
   u.land={value:null};u.cabin={value:null};
+  u.autumn={value:0};
   this.bg.add(surface(u,rock));
   this.objects=[];
   this.cabin=surface(u,cabFrag,cabVert,true,new T.PlaneGeometry(1,1,90,48));
@@ -270,13 +274,20 @@ export class RideScene{
   cluster(119,19,-12.,3.6,24,4,.93,223);
  }
  update(s){
-   const u=this.u, {w,h,view,idx,profile:p,pos,distance,time,panX,panY}=s;
+   const u=this.u, {w,h,view,profile:p,pos,distance,time,panX,panY}=s;
    const portrait=w/h<.765,square=!portrait&&w/h<1.31;
    const wide=w/h, cabin=view===0;
    const ext=view===2;
-   const setter={travel:distance,stage:idx,time,edge:p.edge,sea:+p.water,night:+(idx===4),aspect:wide,outer:+ext,phone:+portrait,dim:s.dim};
+   const stage=p.src==='fields'?1:p.water&&p.src!=='river'?0:2;
+   const setter={travel:distance,stage,time,edge:p.edge,sea:p.water?1:0,night:p.dusk?1:0,autumn:p.autumn?1:0,aspect:wide,outer:+ext,phone:+portrait,dim:s.dim};
    for(let [k,v] of Object.entries(setter))u[k].value=v;
-   u.land.value=this.facades[p.src];u.cabin.value=this.facades[portrait?'portrait':square?'square':'cabin'];
+   // Keep only the current panorama resident on the GPU during continuous play.
+   if(u.land.value!==this.facades[p.src]){
+     u.land.value?.dispose();
+     u.land.value=this.facades[p.src];
+     u.land.value.needsUpdate=true;
+   }
+   u.cabin.value=this.facades[portrait?'portrait':square?'square':'cabin'];
    const a=portrait?.563:square?1:1.777;
    let cx=1,cy=1;
    if(wide<a){cx=Math.min(a/wide,portrait?1.112:1.17)}
@@ -291,9 +302,9 @@ export class RideScene{
    u.level.value=ext?.505:cabin?portrait?.428:square?.45:.466:.49;
    u.skySpan.value=.381;
    u.zoom.value=ext?.90:cabin?(portrait?.95:1.)/Math.max(cy,wide/1.95):.715/Math.max(1.,wide/2.1);
-   const travelRange=[.385,.588,.5,.49,.40][idx];
+   const travelRange=p.span??(p.water?.42:.5);
    u.center.value=.5+travelRange*(pos-.5);
-   if(idx===4)u.center.value=.31+pos*(.674-.185*Math.min(1.65,wide*u.zoom.value*(cabin?.765:1)));
+   if(p.src==='sunset')u.center.value=.31+pos*(.674-.185*Math.min(1.65,wide*u.zoom.value*(cabin?.765:1)));
    this.cabin.visible=cabin;
    this.tunnel.visible=s.dim>.001;
    for(const o of this.objects){
