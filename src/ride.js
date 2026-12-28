@@ -83,18 +83,32 @@ function view(i){
    reflect();
  });
 }
-function togglePlay(){
- playing=!playing;
- if(playing&&!muted)audio.play().catch(()=>{muted=true;reflect()});
- reflect();
-}
-async function sound(){
- muted=!muted;
- if(!muted){
-   try{if(!playing)playing=true;await audio.play()}
-   catch{muted=true;say('소리를 재생할 수 없습니다')}
+const rideVolume=()=>s.view===2?.62:.79+.165*s.dim;
+let audioRequest=0;
+function syncAudio(){
+ const request=++audioRequest;
+ // User controls take effect even if the next animation frame never runs.
+ if(muted||!playing){
+   audio.pause();
+ }else{
+   audio.volume=rideVolume();
+   audio.play().catch(()=>{
+     if(request!==audioRequest)return;
+     muted=true;
+     say('소리를 재생할 수 없습니다');
+     reflect();
+   });
  }
  reflect();
+}
+function togglePlay(){
+ playing=!playing;
+ syncAudio();
+}
+function sound(){
+ muted=!muted;
+ if(!muted)playing=true;
+ syncAudio();
 }
 async function full(){
  try{
@@ -175,11 +189,8 @@ function bind(){
    else if(key==='c')view((s.view+1)%3);
  });
  window.addEventListener('resize',resize);
- document.addEventListener('visibilitychange',()=>{
-   last=0;
-   if(document.hidden)audio.pause();
-   else if(!muted&&playing)audio.play().catch(()=>{muted=true;reflect()});
- });
+ // Reset the visual clock only. The media element keeps looping in hidden tabs.
+ document.addEventListener('visibilitychange',()=>{last=0});
 }
 let last=0,quality=1,low=0,updates=0;
 function resize(){
@@ -197,9 +208,10 @@ function animate(t){
  const delta=last?(t-last)*.001:0;
  const dt=Math.min(.094,delta);last=t;
  const run=playing&&!seekActive&&!lock;
- const vol=(!muted&&playing)?s.view===2?.62:.79+.165*s.dim:0;
- if(Math.abs(vol-audio.volume)>.001)audio.volume=clamp(audio.volume+(vol-audio.volume)*Math.min(1,dt*12),0,1);
- else if(!vol&&!audio.paused)audio.pause();
+ if(!muted&&playing){
+   const vol=rideVolume();
+   if(Math.abs(vol-audio.volume)>.001)audio.volume+= (vol-audio.volume)*Math.min(1,dt*12);
+ }
  if(!run&&!dirty&&Math.abs(s.panX-targetX)+Math.abs(s.panY-targetY)<.00001)return;
  if(run){
   if(renderer&&delta>.040&&delta<.14&&quality>.64){
