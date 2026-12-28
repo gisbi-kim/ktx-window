@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
+import {campus,loops,createShuttle} from './src/shuttle.js';
 import { build } from 'esbuild';
 import { createJourney, cycleSeconds, routes, panoramas } from './src/journey.js';
 
@@ -27,9 +28,7 @@ for(const route of routes) {
   assert.ok(route.profiles.every(p => p.name && p.speed > 0 && p.edge > .5 && p.edge < .8));
 }
 assert.equal(segments[0], 'seoul');
-for(const sheet of ['previews','previews2','previews3','previews4']){
-  assert.ok(html.includes('rel="preload" href="assets/'+sheet+'.webp?v=ten"'));
-}
+assert.match(html,/id="switchRide" href="\?ride=kaist"/);
 assert.match(html,/id="sound"[^>]*aria-pressed="true"/);
 // Each preview is shared between outbound and inbound trains.
 assert.deepEqual(segments,[
@@ -45,9 +44,16 @@ assert.deepEqual(segments,[
 assert.match(html, /id="lineBtn"[^>]*aria-controls="lineMenu"/);
 assert.ok(ids.includes('lineMenu'));
 assert.match(html, /id="seek"[^>]*value="0"/);
-const paths = new Set(['assets/train.mp3', 'assets/trees.webp', 'assets/square.webp']);
-for (const scene of segments) paths.add('assets/' + scene + '.webp');
+const paths=new Set(['assets/train.mp3','assets/shuttle.mp3','assets/doors.mp3']);
+const images=[...segments,...campus.map(p=>p.src),'trees','square','cabin','portrait','previews',
+  'previews2','previews3','previews4','campus','buswide','bussquare','busphone','zelkova','blossoms'];
+assert.equal(new Set(images).size,images.length);
+for(const image of images){
+  assert.ok(text('docs/ride.js').includes(image),image);
+  paths.add('assets/'+image+'.webp');
+}
 for (const [,path] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+  if (path==='?ride=kaist') continue;
   if (path.startsWith('#')) assert.ok(ids.includes(path.slice(1)), path);
   else paths.add(path.split('?')[0]);
 }
@@ -56,7 +62,7 @@ for (const path of paths) {
   assert.doesNotMatch(path, /^(?:\/|\.\.|\w+:)/);
   assert.ok(statSync('docs/' + path).size > 0, path);
 }
-console.log('Matched source and bundle,', segments.length, 'scenes and', paths.size, 'local dependencies.');
+console.log('Matched source and bundle,', segments.length+campus.length, 'scenes and', paths.size, 'local dependencies.');
 
 // With no frames delivered, one read after a hidden interval must still show
 // the same position, speed and foreground distance as uninterrupted rendering.
@@ -203,3 +209,58 @@ for(let start=0;start<lineCount;start++){
 assert.equal(departures.size,routes.length);
 assert.equal(playlists.size,lineCount*2**lineCount);
 console.log(playlists.size,'sampled orders passed manual selection, automatic departures and long background intervals.');
+
+assert.deepEqual(campus.map(p=>p.code),['N11','N3','E11','E7','E21','E19','E1','','W1-1','KISTI','W4','W11']);
+assert.equal(campus.find(p=>!p.code).name,'오리연못');
+assert.deepEqual(loops[1].profiles,[campus[0],...campus.slice(1).reverse()]);
+assert.equal(campus.reduce((n,p)=>n+p.duration,0),288);
+for(const loop of loops){
+  let clock=0;
+  const bus=createShuttle(()=>clock,loop.direction<0);
+  assert.equal(bus.read().route,loop);
+  assert.equal(bus.read().profile.name,'카이마루');
+  bus.setRunning(true);
+  for(let i=0;i<12;i++){
+    const p=loop.profiles[i];
+    bus.seek(i);
+    const start=bus.read();
+    assert.equal(start.speed,p.speed);
+    assert.equal(start.profile,p);
+    assert.equal(start.next,loop.profiles[(i+1)%12]);
+    clock+=8000;
+    const approach=bus.read();
+    assert.equal(approach.speed,p.code?p.speed/2:p.speed);
+    clock+=2000;
+    const arrival=bus.read();
+    assert.equal(arrival.stopped,!!p.code);
+    assert.equal(arrival.speed,p.code?0:p.speed);
+    clock+=3500;
+    const rest=bus.read();
+    if(p.code){
+      assert.equal(rest.travel,arrival.travel);
+      assert.equal(rest.sceneryPos,.5);
+    }else assert.notEqual(rest.travel,arrival.travel);
+    clock+=2500;
+    const departure=bus.read();
+    assert.equal(departure.stopped,false);
+    assert.equal(departure.speed,approach.speed);
+    assert.equal(Math.sign(departure.travel-approach.travel),loop.direction);
+    assert.equal(Math.sign(departure.sceneryPos-approach.sceneryPos),loop.direction);
+    clock+=8000;
+    assert.equal(bus.read().profile,start.next);
+  }
+  assert.equal(bus.read().time,0);
+  bus.seek(-1,.75);
+  bus.setRunning(false);
+  const paused=bus.read();
+  clock+=600000;assert.deepEqual(bus.read(),paused);
+  bus.setRunning(true);
+  clock+=288000*99+6000;
+  assert.equal(bus.read().profile,campus[0]);
+  assert.equal(bus.read().time,0);
+  bus.selectRoute(loops.find(other=>other!==loop));
+  clock+=24000;
+  assert.equal(bus.read().idx,1);
+  assert.equal(bus.read().route.direction,-loop.direction);
+}
+console.log('Shuttle passed both loops, eleven stops, pond pass, dwell, braking, restart, direction and background timing.');

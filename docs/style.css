@@ -1,5 +1,5 @@
 @font-face{font-family:Manrope;src:url(assets/latin.woff2);font-weight:200 800;font-display:swap}
-@font-face{font-family:Noto;src:url(assets/korean.woff2?v=ten);font-weight:100 900;font-display:swap}
+@font-face{font-family:Noto;src:url(assets/korean.woff2?v=olev);font-weight:100 900;font-display:swap}
 *{box-sizing:border-box}
 :root{--x:clamp(22px,3.55vw,76px);--top:clamp(23px,3.55vh,48px);--bottom:clamp(18px,3.7vh,50px);--acc:#73ceff;--size:clamp(42px,3.1vw,54px);color-scheme:dark}
 body{margin:0;background:#151414;font:500 1rem/1.4 Manrope,Noto,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#fff;user-select:none;-webkit-user-select:none;overflow:hidden}
@@ -133,3 +133,58 @@ input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor
 @media(max-height:500px){:root{--top:14px;--bottom:13px;--size:33px}
 :is(#lineMenu,#routeMenu){padding:9px;gap:6px}:is(#lineMenu,#routeMenu) h2{margin:0 4px}:is(#lineMenu,#routeMenu) button{height:clamp(50px,15vh,66px);padding:5px 10px;font-size:.94rem}:is(#lineMenu,#routeMenu) small{font-size:.7rem;margin-bottom:0}
 .journey{margin-top:1px}#play{width:39px}#place{height:34px}#velocity{font-size:1.75rem}#routeMenu button{height:59px;padding:5px 10px}#routeMenu{bottom:78px;max-height:calc(100% - 96px)}.menu button{min-height:40px}.menu img{height:31px;width:60px}}
+
+/* Vehicle switch and campus shuttle */
+#compactName{display:none}
+#switchRide{pointer-events:auto;text-decoration:none;color:white;display:flex;align-items:center;gap:7px;height:var(--size);padding:0 14px;border-radius:40px;font-size:.91rem;letter-spacing:-.02em;font-weight:700}
+#switchRide em{font-style:normal;font-weight:550}
+#switchRide svg:not(.logo){color:#a0ddff;width:20px;height:20px}
+#switchRide:hover{background:#365577cd}
+#switchRide:focus-visible{outline:2px solid var(--acc);outline-offset:4px}
+#campusLogo{font-size:clamp(1.38rem,2.2vw,2rem);letter-spacing:-.049em;font-weight:800;text-shadow:0 2px 4px #1113}
+#loopIcon:not(.logo){height:20px;width:20px;stroke-width:2.2;color:#a6e5ff}
+#loopIcon.reverse{transform:scaleX(-1)}
+.shuttle #lineMenu button{height:80px}
+.shuttle #routeMenu button{height:clamp(52px,calc(16.6667vh - 52px),80px);padding:5px 10px}
+.shuttle #routeMenu .placeName{font-size:clamp(.82rem,2.8vw,1rem)}
+.shuttle #routeMenu .check{top:6px;right:6px;width:17px;height:17px}
+.shuttle #routeMenu button small{color:#dcf4ff}
+#station{pointer-events:none;position:absolute;display:flex;align-items:center;gap:10px;bottom:calc(115px + var(--bottom));left:50%;transform:translateX(-50%);padding:8px 15px 8px 9px;border-radius:40px;background:#08141fec;border:1px solid #ffffff38;box-shadow:0 3px 20px #0003;white-space:nowrap;font-size:.95rem}
+#station strong{font-weight:560}
+#station span{font-size:.79rem;font-weight:700;padding:4px 9px;background:#9ce4ff;color:#0a2a46;border-radius:24px}
+.clear #station,#ui:has(.menu:not([hidden]))~#station{display:none}
+@media(max-width:700px){
+ #switchRide{padding:0 10px;gap:5px;font-size:.81rem}
+ #switchRide em{display:none}
+ #switchRide svg:not(.logo){width:17px;height:17px}
+ #campusLogo{font-size:1.18rem}
+ .shuttle #routeMenu button{height:clamp(52px,calc(16.6667vh - 45px),80px)}
+}
+@media(max-width:520px){
+ #app:not(.shuttle) .logo,.rule{display:none}
+ #campusLogo{font-size:1.02rem;margin-right:8px}
+ .shuttle #lineBtn{padding:0 9px;gap:5px}
+ #loopIcon:not(.logo){height:16px;width:16px}
+ .shuttle #name{display:none}
+ .shuttle #compactName{display:inline;letter-spacing:-.04em;font-size:.79rem}
+ #station{bottom:108px}
+}
+@media(max-width:430px){
+ #switchRide{font-size:.75rem;padding:0 9px}
+ .shuttle #switchRide svg{display:none}
+ #campusLogo{font-size:.94rem;margin-right:5px}
+ #lineBtn{gap:5px;padding:0 9px 0 11px}
+}
+@media(max-width:390px){
+ #switchRide{padding:0 8px;font-size:.72rem;gap:4px}
+ .shuttle #lineBtn{font-size:.81rem;gap:4px;padding:0 7px}
+ .shuttle #compactName{font-size:.74rem}
+ .shuttle #routeMenu .placeName{font-size:.77rem}
+}
+@media(max-width:350px){
+ #campusLogo{font-size:.8rem;margin:0}
+ .shuttle #loopIcon:not(.logo){display:none}
+ #switchRide svg:not(.logo){width:15px;height:15px}
+ #switchRide{padding:0 6px;font-size:.66rem;gap:2px}
+ .shuttle #compactName{font-size:.7rem}
+}

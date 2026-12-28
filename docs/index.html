@@ -4,18 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#171512">
-<title>KTX 창가 여행 · 8개 노선, 80곳의 풍경</title>
-<meta name="description" content="경부선, 호남선, 강릉선, 전라선, 중앙선, 경전선, 중부내륙선, 동해선에서 원하는 방향을 고르세요. 포항의 일출부터 진주 남강의 밤까지 80곳의 가상 풍경을 창가에서 감상하세요.">
+<title>KAIST 교내 순환버스 · OLEV 창가 여행</title>
+<meta name="description" content="카이마루에서 출발하는 가상 교내 순환버스로 KAIST 대전 본원의 봄 풍경을 감상하세요.">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=ten">
-<link rel="preload" href="assets/previews.webp?v=ten" as="image">
-<link rel="preload" href="assets/previews2.webp?v=ten" as="image">
-<link rel="preload" href="assets/previews3.webp?v=ten" as="image">
-<link rel="preload" href="assets/previews4.webp?v=ten" as="image">
-<link rel="preload" href="assets/trees.webp" as="image">
-<link rel="preload" href="assets/square.webp" as="image">
-<link rel="preload" href="assets/cabin.webp" as="image" media="(min-aspect-ratio: 1/1)">
-<link rel="preload" href="assets/portrait.webp" as="image" media="(max-aspect-ratio: 1/1)">
+<link rel="stylesheet" href="style.css?v=olev">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -30,6 +22,8 @@
 <symbol id="train" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="16" rx="4"/><path d="M5 10h14m-11 4h1m6 0h1m-8 4-3 4m11-4 3 4M6 21h12"/></symbol>
 <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
 <symbol id="check" viewBox="0 0 24 24"><path d="m4 13 5 5L20 6"/></symbol>
+<symbol id="bus" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="16" rx="4"/><path d="M4 12h16M4 6.5h16M7 19v2m10-2v2M8 15.5h.5m7 0h.5"/></symbol>
+<symbol id="loop" viewBox="0 0 24 24"><path d="M20.5 11a8.5 8.5 0 1 0-2 6.6M20.5 4.5V11H14"/></symbol>
 <symbol id="pin" viewBox="0 0 24 24"><path d="M19.4 10c0 5.5-7.4 11.2-7.4 11.2S4.6 15.5 4.6 10a7.4 7.4 0 1 1 14.8 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
 <symbol id="next" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 5.5c0-1.2 1.2-1.8 2.3-1.1l10.1 6.4a1.4 1.4 0 0 1 0 2.4L6.3 19.6C5.2 20.3 4 19.7 4 18.5Z"/><path stroke-width="2.55" d="M19.5 5v14"/></symbol>
 <symbol id="pause" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><rect x="5.6" y="4" width="4.7" height="16" rx="1.35"/><rect x="13.7" y="4" width="4.7" height="16" rx="1.35"/></g></symbol>
@@ -43,12 +37,13 @@
 <div class="identity">
 <svg class="logo" viewBox="0 0 105 35" aria-label="KTX" role="img">
 <path fill="white" d="M0 33 9.8 3H22l-4.2 12L31 3h14L27.2 18.2 36.9 33H22.1l-6.7-10.9L12 33zm44-30h30l-2.8 8H61L53.8 33H41.4l7.3-22H35z"/><path fill="white" d="m72.7 3 6.2 14.2L60.4 33h13.3l9.7-8.6L87 33h13.1l-7.8-16.1L104 6.2 98 5 88 11.3 84.2 3z"/><path fill="#70c8ff" d="M62.8 30.8Q85 6.2 105 .3L83 17.9Z"/></svg>
-<span class="rule"></span>
+<strong id="campusLogo" hidden>KAIST</strong><span class="rule"></span>
 <h1><button class="glass" id="lineBtn" aria-label="노선 선택" aria-controls="lineMenu" aria-expanded="false" aria-keyshortcuts="R">
-<span id="origin"></span><svg viewBox="0 0 27 14"><path d="M1 7h24m-6-5 6 5-6 5"/></svg><span id="destination"></span>
+<svg id="loopIcon" hidden><use href="#loop"/></svg><span id="origin"></span><svg id="arrowIcon" viewBox="0 0 27 14"><path d="M1 7h24m-6-5 6 5-6 5"/></svg><span id="destination"></span>
 <svg class="carat"><use href="#chevron"/></svg></button></h1>
 </div>
 <div class="tools">
+<a class="glass" id="switchRide" href="?ride=kaist" aria-label="KAIST 교내 순환버스 타기"><svg><use href="#bus"/></svg><span>KAIST<em> 셔틀</em></span></a>
 <button class="glass circle" id="sound" aria-label="소리 끄기" data-hint="소리 끄기" aria-pressed="true"><svg><use href="#volume"/></svg></button>
 <button class="glass circle" id="cameraBtn" aria-label="시점 변경" data-hint="시점 변경" aria-controls="cameraMenu" aria-expanded="false"><svg><use href="#camera"/></svg></button>
 <button class="glass circle" id="full" aria-label="전체 화면" data-hint="전체 화면"><svg><use href="#expand"/></svg></button>
@@ -62,7 +57,7 @@
 <button id="play" aria-label="일시 정지" data-hint="일시 정지"><svg><use href="#pause"/></svg></button>
 <button id="nextBtn" aria-label="다음 풍경" data-hint="다음 풍경"><svg><use href="#next"/></svg></button>
 </div>
-<button class="glass" id="place" aria-label="풍경 선택" aria-controls="routeMenu" aria-expanded="false"><svg><use href="#pin"/></svg><span id="name"></span><svg class="carat"><use href="#chevron"/></svg></button>
+<button class="glass" id="place" aria-label="풍경 선택" aria-controls="routeMenu" aria-expanded="false"><svg><use href="#pin"/></svg><span id="name"></span><span id="compactName" aria-hidden="true"></span><svg class="carat"><use href="#chevron"/></svg></button>
 </div>
 <div class="journey"><div id="track"><div id="progress"></div><b id="knob"></b></div><input id="seek" type="range" min="0" step="1" value="0" autocomplete="off" aria-label="여행 구간 탐색"><output id="seekLabel"></output></div>
 </footer>
@@ -75,9 +70,10 @@
 </section>
 <section class="menu" id="routeMenu" hidden aria-label="풍경 선택"><h2>풍경 선택</h2></section>
 </div>
+<div id="station" hidden><span>정차 중</span><strong></strong></div>
 <div id="message" role="status"></div>
-<div id="start"><span> KTX </span><div></div></div>
+<div id="start"><span>KAIST</span><div></div></div>
 </main>
-<script defer src="ride.js?v=ten"></script>
+<script defer src="ride.js?v=olev"></script>
 </body>
 </html>

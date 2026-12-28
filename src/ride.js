@@ -3,8 +3,14 @@ import {RideScene} from './scenery.js';
 import {Outside} from './outside.js';
 import {LightRide} from './light.js';
 
-import {createJourney,routes,panoramas} from './journey.js';
-const journey=createJourney();
+import {createJourney,routes as trains,panoramas as railScenes} from './journey.js';
+import {createShuttle,loops,campus} from './shuttle.js';
+import {ShuttleScene} from './shuttle-scene.js';
+const params=new URLSearchParams(location.search);
+const shuttleOnly=!!globalThis.embeddedRideFiles&&!globalThis.embeddedRideFiles['train.mp3'];
+const bus=shuttleOnly||params.get('ride')!=='ktx';
+const journey=bus?createShuttle(undefined,params.get('dir')==='reverse'):createJourney();
+const routes=bus?loops:trains,panoramas=bus?campus:railScenes;
 const $=id=>document.getElementById(id);
 const app=$('app'), screen=$('screen'), camera=$('cameraMenu'), places=$('routeMenu'), seek=$('seek');
 const lines=$('lineMenu'),menus=[[lines,$('lineBtn')],[places,$('place')],[camera,$('cameraBtn')]];
@@ -14,7 +20,8 @@ let renderer, basic, scene, exterior;
 const asset=name=>globalThis.embeddedRideFiles?.[name]||
  'assets/'+name+(name.startsWith('previews')?'?v=ten':'');
 const imgs={},thumbnails={},previews={},recent=new Map();
-const audio=new Audio(asset('train.mp3'));
+const audio=new Audio(asset(bus?'shuttle.mp3':'train.mp3'));
+const doors=bus?new Audio(asset('doors.mp3')):null;
 audio.preload='auto';audio.loop=true;audio.volume=0;
 let targetX=0,targetY=0,dirty=true,zoom=1;
 const s={...journey.read(),view:0,panX:0,panY:0,w:0,h:0,dim:0};
@@ -45,14 +52,16 @@ function clean(value){
  close();immersive=value;app.classList.toggle('clear',immersive);
  $('ui').inert=immersive;
 }
-const endpoints=r=>r.from+' → '+r.to;
+const endpoints=r=>bus?r.label:r.from+' → '+r.to;
 function reflectRoute(){
  const {route,nextRoute}=s;
- $('origin').textContent=route.from;
- $('destination').textContent=route.to;
+ $('origin').textContent=bus?(route.direction===1?'교내순환':'역순환'):route.from;
+ $('destination').textContent=bus?'':route.to;
+ if(bus)$('loopIcon').classList.toggle('reverse',route.direction<0);
  $('lineBtn').setAttribute('aria-label',route.name+' · '+endpoints(route)+' · 노선 선택');
  lines.querySelectorAll('button').forEach((b,i)=>{
    b.setAttribute('aria-pressed',String(routes[i]===route));
+   if(bus)return;
    b.querySelector('.upNext').hidden=routes[i]!==nextRoute;
    if(routes[i]===nextRoute)b.setAttribute('aria-description','다음 열차');
    else b.removeAttribute('aria-description');
@@ -61,14 +70,16 @@ function reflectRoute(){
    const p=route.profiles[i];
    b.querySelector('img').src=thumbnails[p.src];
    b.querySelector('.placeName').textContent=p.name;
+   if(bus)b.querySelector('small').textContent=String(i+1).padStart(2,'0')+'  ·  '+(p.code||'경유');
  });
 }
 function reflect(){
  const i=s.idx,p=s.profile;
  $('name').textContent=p.name;
+ $('compactName').textContent=p.short||p.name;
  $('place').setAttribute('aria-label',p.name+' · 풍경 선택');
  places.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
- const nextLabel=i===s.route.profiles.length-1?'다음 열차':'다음 풍경';
+ const nextLabel=!bus&&i===s.route.profiles.length-1?'다음 열차':'다음 풍경';
  $('nextBtn').setAttribute('aria-label',nextLabel);$('nextBtn').dataset.hint=nextLabel;
  camera.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===s.view)));
  icon('play',playing?'pause':'triangle',playing?'일시 정지':'재생');
@@ -86,9 +97,24 @@ function progress(){
  $('velocity').textContent=Math.round(s.speed);
 }
 function sampleJourney(){
- const previous=s.profile,previousRoute=s.route;
+ const previous=s.profile,previousRoute=s.route,wasStopped=s.stopped,oldTime=s.elapsed;
  Object.assign(s,journey.read());
  const elapsed=s.pos*s.profile.duration,remaining=s.profile.duration-elapsed;
+ if(bus){
+   const halted=s.stopped;
+   if(wasStopped!==halted||previous!==s.profile){
+     $('station').hidden=!halted;
+     $('station').querySelector('strong').textContent=s.profile.name;
+   }
+   if(previous!==s.profile||s.elapsed<oldTime||seekActive)doors.pause();
+   // A real-time crossing only. Seeking or restoring a tab never replays missed sounds.
+   if(halted&&oldTime<11.5&&s.elapsed>=11.5&&s.elapsed-oldTime<.6&&
+       !muted&&!waitingForInput&&playing&&!seekActive&&!document.hidden){
+     doors.volume=.55;
+     doors.currentTime=0;
+     doors.play().catch(()=>{});
+   }
+ }
  const tunnel=s.view!==2&&renderer&&!reduce;
  const enterTunnel=tunnel&&s.idx>0;
  const exitTunnel=tunnel&&s.idx<s.route.profiles.length-1;
@@ -98,13 +124,13 @@ function sampleJourney(){
  // Sample fades at the destination time instead of replaying missed transitions.
  const fadeSeconds=Math.min(exitTunnel?Infinity:remaining,
                             s.entered&&!enterTunnel?elapsed:Infinity);
- const opacity=!reduce&&fadeSeconds<.186?String(fadeSeconds/.186):'';
+ const opacity=!bus&&!reduce&&fadeSeconds<.186?String(fadeSeconds/.186):'';
  if(screen.style.opacity!==opacity)screen.style.opacity=opacity;
  if(previousRoute!==s.route){
    reflectRoute();
    if(!immersive)say(s.route.name+' · '+endpoints(s.route));
  }
- const arriving=s.idx===s.route.profiles.length-1&&remaining<5;
+ const arriving=!bus&&s.idx===s.route.profiles.length-1&&remaining<5;
  if(arriving&&!approaching&&playing&&!seekActive&&!immersive)say('다음 열차 · '+endpoints(s.nextRoute));
  approaching=arriving;
  if(previous!==s.profile||previousRoute!==s.route){
@@ -120,7 +146,7 @@ function fade(fn){
 }
 function jump(i){
  if(transition||i===s.idx){close();return}
- if(i===s.route.profiles.length){board(s.nextRoute);return}
+ if(!bus&&i===s.route.profiles.length){board(s.nextRoute);return}
  journey.seek(i,.012);
  fade(()=>{dirty=true});
 }
@@ -139,7 +165,7 @@ function view(i){
    reflect();
  });
 }
-const rideVolume=()=>s.view===2?.62:.79+.165*s.dim;
+const rideVolume=()=>bus?.34+.52*(s.speed/s.profile.speed):s.view===2?.62:.79+.165*s.dim;
 let audioRequest=0;
 const promptSound='화면을 누르면 주행음이 켜집니다';
 function syncAudio(){
@@ -148,6 +174,7 @@ function syncAudio(){
  // A manual mute or pause wins over any outstanding play() promise.
  if(muted||!playing){
    audio.pause();
+   doors?.pause();
  }else{
    waitingForInput=false;
    audio.volume=rideVolume();
@@ -167,7 +194,7 @@ function syncAudio(){
  reflect();
 }
 function unlockAudio(event){
- if(!waitingForInput||muted||!playing)return;
+ if(!waitingForInput||muted||!playing||event.target.closest?.('#switchRide'))return;
  // Leave the speaker, pause button and their shortcuts to their own handlers.
  if(event.target.closest?.('#sound, #play')||event.metaKey||event.altKey||event.ctrlKey)return;
  if(event.type==='keydown'&&(event.key.toLowerCase()==='m'||event.key===' '))return;
@@ -197,11 +224,21 @@ function resizedFull(){
  resize();
 }
 function bind(){
+ if(bus){
+   $('lineMenu').querySelector('h2').textContent='OLEV · 순환 방향';
+   $('lineMenu').setAttribute('aria-label','교내 순환 방향 선택');
+   $('routeMenu').querySelector('h2').textContent='교내 정류장과 풍경';
+   $('cameraMenu').querySelector('[data-view="2"]').remove();
+ }
  routes.forEach(r=>{
    const b=document.createElement('button');
    b.setAttribute('aria-label',r.name+' · '+endpoints(r));
    b.innerHTML='<img alt=""><span class="trip"><small>'+r.name+'</small>'+endpoints(r)+'</span><span class="upNext">다음 열차</span>'+check;
-   b.firstChild.src=thumbnails[r.profiles[0].src];
+   if(bus){
+     b.querySelector('.upNext').remove();
+     b.querySelector('small').textContent='카이마루 출발';
+   }
+   b.firstChild.src=thumbnails[r.profiles[bus&&r.direction<0?1:0].src];
    b.onclick=()=>board(r);lines.append(b);
  });
  const count=s.route.profiles.length;
@@ -304,7 +341,7 @@ function bind(){
    }
    else if(key==='f')full();
    else if(key==='h')clean(!immersive);
-   else if(key==='c')view((s.view+1)%3);
+   else if(key==='c')view((s.view+1)%(renderer?3:2));
  });
  window.addEventListener('resize',resize);
  // The clock keeps running during a hidden tab, even with no frames or timers.
@@ -414,15 +451,17 @@ function prepareScenery(){
 async function start(){
  // Full panoramas load on demand. The preview strips are ready for instant jumps.
  improve(s.profile.src,'high');
- const shared=['cabin','portrait','square','trees'];
- const sheets=['previews','previews2','previews3','previews4'];
+ const shared=bus?['buswide','busphone','bussquare','zelkova','blossoms']:['cabin','portrait','square','trees'];
+ const sheets=bus?['campus']:['previews','previews2','previews3','previews4'];
  await Promise.all([
    ...sheets.map((key,i)=>loadPreviews(key,i*20)),
    ...shared.map(async k=>{imgs[k]=await loadImage(k)})
  ]);
  prepareScenery();
  const canvas=document.createElement('canvas');
- if(canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})){
+ if(bus){
+   basic=new ShuttleScene(imgs,screen);
+ }else if(canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})){
    try{
      renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});
      renderer.autoClear=false;
@@ -434,5 +473,25 @@ async function start(){
  bind();resize();progress();journey.setRunning(playing);syncAudio();
  animate(performance.now());
  $('start').style.opacity='0';setTimeout(()=>$('start').remove(),500);
+}
+if(bus){
+ document.title='KAIST 교내 순환버스 · OLEV 창가 여행';
+ app.classList.add('shuttle');
+ screen.setAttribute('aria-label','KAIST 교내 순환버스에서 바라보는 가상 풍경');
+ app.querySelector('.logo').style.display='none';
+ $('campusLogo').hidden=false;
+ $('arrowIcon').style.display='none';
+ $('loopIcon').removeAttribute('hidden');
+ $('destination').hidden=true;
+ const link=$('switchRide');
+ link.hidden=shuttleOnly;
+ link.href='?ride=ktx';
+ link.setAttribute('aria-label','KTX 열차 타기');
+ link.querySelector('span').textContent='KTX';
+ link.querySelector('use').setAttribute('href','#train');
+ $('start').querySelector('span').textContent='KAIST';
+}else{
+ document.title='KTX 창가 여행 · 8개 노선, 80곳의 풍경';
+ $('start').querySelector('span').textContent='KTX';
 }
 start().catch(err=>{console.error(err);$('start').innerHTML='<p>풍경을 불러오지 못했습니다.</p><button onclick="location.reload()">다시 시도</button>'});

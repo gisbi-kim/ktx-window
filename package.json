@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "8개 노선을 양방향으로 달리며 80곳의 풍경을 감상하는 KTX 창가 여행 시뮬레이션",
+  "description": "KAIST 교내 순환버스와 KTX 8개 노선의 창가 여행 시뮬레이션",
   "scripts": {
     "build": "esbuild src/ride.js --platform=browser --bundle --minify --target=es2021 --legal-comments=none --outfile=docs/ride.js",
     "test": "node test.mjs"

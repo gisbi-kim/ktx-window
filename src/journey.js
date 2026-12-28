@@ -1,9 +1,7 @@
 // All services share ten equal-width stops on the scrubber. Each stop's
 // duration in seconds is independent of the local speed of the scenery.
 const durations=[27,38,34,32,31,30,36,33,32,31];
-const starts=[0];
-for(const duration of durations)starts.push(starts[starts.length-1]+duration);
-export const cycleSeconds=starts[starts.length-1];
+export const cycleSeconds=durations.reduce((total,d)=>total+d,0);
 
 function line(name,from,to,stops){
  // Timing belongs to each slot in the trip. Scenery and speed belong to the place.
@@ -130,7 +128,14 @@ export function createJourney(now=()=>performance.now(),random=Math.random){
    first.push(pair[i]);second.push(pair[1-i]);
  }
  const order=first.concat(second);
- const routeMs=cycleSeconds*1000;
+ return schedule(now,order,durations,trainMotion);
+}
+
+// Both vehicles use elapsed wall time, even when there are no animation frames.
+export function schedule(now,order,lengths,motion){
+ const boundaries=[0];
+ for(const duration of lengths)boundaries.push(boundaries.at(-1)+duration);
+ const routeMs=boundaries.at(-1)*1000;
  let offsetMs=0,startedAt=null,lastSeek=0;
  function position(at){
    return offsetMs+(startedAt===null?0:Math.max(0,at-startedAt));
@@ -152,26 +157,31 @@ export function createJourney(now=()=>performance.now(),random=Math.random){
  }
  function seek(index,fraction=0){
    const at=now(),train=Math.floor(position(at)/routeMs);
-   const i=(index+durations.length)%durations.length;
-   reset(train*routeMs+(starts[i]+durations[i]*fraction)*1000,at);
+   const i=(index+lengths.length)%lengths.length;
+   reset(train*routeMs+(boundaries[i]+lengths[i]*fraction)*1000,at);
  }
  function read(){
    const ms=position(now()),train=Math.floor(ms/routeMs);
    const route=order[train%order.length],nextRoute=order[(train+1)%order.length];
    const time=(ms%routeMs)/1000;
-   const idx=durations.findIndex((_,i)=>time<starts[i+1]);
-   const profile=route.profiles[idx],start=starts[idx],elapsed=time-start;
+   const idx=lengths.findIndex((_,i)=>time<boundaries[i+1]);
+   const profile=route.profiles[idx],start=boundaries[idx],elapsed=time-start;
+   const entered=train*routeMs+start*1000>lastSeek;
+   const pos=elapsed/profile.duration;
+   const state={route,nextRoute,idx,profile,pos,time,entered};
+   return {...state,...motion(state,start,elapsed)};
+ }
+ return {read,seek,setRunning,selectRoute};
+}
+
+function trainMotion({route,profile,time,pos},start,elapsed){
    const speed=profile.speed+2.6*Math.sin(.33*time)+1.05*Math.sin(.74*time);
    // Integrate both speed variations so skipped frames give exactly the same scenery.
    const distance=(elapsed*profile.speed+
      2.6/.33*(Math.cos(.33*start)-Math.cos(.33*time))+
      1.05/.74*(Math.cos(.74*start)-Math.cos(.74*time)))/3.6;
-   const entered=train*routeMs+start*1000>lastSeek;
-   const pos=elapsed/profile.duration;
    // The scrubber and odometer always advance. Only the world reverses.
    const sceneryPos=route.direction===1?pos:1-pos;
    const travel=route.direction*distance;
-   return {route,nextRoute,idx,profile,pos,sceneryPos,travel,time,speed,distance,entered};
- }
- return {read,seek,setRunning,selectRoute};
+   return {sceneryPos,travel,speed,distance};
 }
