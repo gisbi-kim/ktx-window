@@ -4,12 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#171512">
-<title>KTX 창가 여행 · 8개 노선, 40곳의 풍경</title>
-<meta name="description" content="경부선, 호남선, 강릉선, 전라선, 중앙선, 경전선, 중부내륙선, 동해선에서 원하는 방향을 고르세요. 포항의 일출부터 진주 남강의 밤까지 40곳의 가상 풍경을 창가에서 감상하세요.">
+<title>KTX 창가 여행 · 8개 노선, 80곳의 풍경</title>
+<meta name="description" content="경부선, 호남선, 강릉선, 전라선, 중앙선, 경전선, 중부내륙선, 동해선에서 원하는 방향을 고르세요. 포항의 일출부터 진주 남강의 밤까지 80곳의 가상 풍경을 창가에서 감상하세요.">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=eight">
-<link rel="preload" href="assets/previews.webp" as="image">
-<link rel="preload" href="assets/previews2.webp" as="image">
+<link rel="stylesheet" href="style.css?v=ten">
+<link rel="preload" href="assets/previews.webp?v=ten" as="image">
+<link rel="preload" href="assets/previews2.webp?v=ten" as="image">
+<link rel="preload" href="assets/previews3.webp?v=ten" as="image">
+<link rel="preload" href="assets/previews4.webp?v=ten" as="image">
 <link rel="preload" href="assets/trees.webp" as="image">
 <link rel="preload" href="assets/square.webp" as="image">
 <link rel="preload" href="assets/cabin.webp" as="image" media="(min-aspect-ratio: 1/1)">
@@ -47,7 +49,7 @@
 <svg class="carat"><use href="#chevron"/></svg></button></h1>
 </div>
 <div class="tools">
-<button class="glass circle" id="sound" aria-label="소리 켜기" data-hint="소리 켜기" aria-pressed="false"><svg><use href="#mute"/></svg></button>
+<button class="glass circle" id="sound" aria-label="소리 끄기" data-hint="소리 끄기" aria-pressed="true"><svg><use href="#volume"/></svg></button>
 <button class="glass circle" id="cameraBtn" aria-label="시점 변경" data-hint="시점 변경" aria-controls="cameraMenu" aria-expanded="false"><svg><use href="#camera"/></svg></button>
 <button class="glass circle" id="full" aria-label="전체 화면" data-hint="전체 화면"><svg><use href="#expand"/></svg></button>
 </div>
@@ -62,7 +64,7 @@
 </div>
 <button class="glass" id="place" aria-label="풍경 선택" aria-controls="routeMenu" aria-expanded="false"><svg><use href="#pin"/></svg><span id="name"></span><svg class="carat"><use href="#chevron"/></svg></button>
 </div>
-<div class="journey"><div id="track"><div id="progress"></div><i></i><i></i><i></i><i></i><b id="knob"></b></div><input id="seek" type="range" min="0" max="4999" step="1" value="0" autocomplete="off" aria-label="여행 구간 탐색"><output id="seekLabel"></output></div>
+<div class="journey"><div id="track"><div id="progress"></div><b id="knob"></b></div><input id="seek" type="range" min="0" step="1" value="0" autocomplete="off" aria-label="여행 구간 탐색"><output id="seekLabel"></output></div>
 </footer>
 <section class="menu" id="lineMenu" hidden aria-label="노선과 방향 선택"><h2>노선과 방향 선택</h2></section>
 <section class="menu" id="cameraMenu" hidden aria-label="시점 선택">
@@ -76,6 +78,6 @@
 <div id="message" role="status"></div>
 <div id="start"><span> KTX </span><div></div></div>
 </main>
-<script defer src="ride.js?v=eight"></script>
+<script defer src="ride.js?v=ten"></script>
 </body>
 </html>

@@ -9,10 +9,12 @@ const $=id=>document.getElementById(id);
 const app=$('app'), screen=$('screen'), camera=$('cameraMenu'), places=$('routeMenu'), seek=$('seek');
 const lines=$('lineMenu'),menus=[[lines,$('lineBtn')],[places,$('place')],[camera,$('cameraBtn')]];
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let playing=!reduce, immersive=false, muted=true, seekActive=false, transition=null;
+let playing=!reduce, immersive=false, muted=false, waitingForInput=false, seekActive=false, transition=null;
 let renderer, basic, scene, exterior;
-const asset=(name)=>globalThis.embeddedRideFiles?.[name]||'assets/'+name;
-const imgs={},thumbnails={},requested=new Set(),audio=new Audio(asset('train.mp3'));
+const asset=name=>globalThis.embeddedRideFiles?.[name]||
+ 'assets/'+name+(name.startsWith('previews')?'?v=ten':'');
+const imgs={},thumbnails={},previews={},recent=new Map();
+const audio=new Audio(asset('train.mp3'));
 audio.preload='auto';audio.loop=true;audio.volume=0;
 let targetX=0,targetY=0,dirty=true,zoom=1;
 const s={...journey.read(),view:0,panX:0,panY:0,w:0,h:0,dim:0};
@@ -58,7 +60,7 @@ function reflectRoute(){
  places.querySelectorAll('button').forEach((b,i)=>{
    const p=route.profiles[i];
    b.querySelector('img').src=thumbnails[p.src];
-   b.querySelector('span').textContent=p.name;
+   b.querySelector('.placeName').textContent=p.name;
  });
 }
 function reflect(){
@@ -70,8 +72,9 @@ function reflect(){
  $('nextBtn').setAttribute('aria-label',nextLabel);$('nextBtn').dataset.hint=nextLabel;
  camera.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===s.view)));
  icon('play',playing?'pause':'triangle',playing?'일시 정지':'재생');
- icon('sound',muted?'mute':'volume',muted?'소리 켜기':'소리 끄기');
- $('sound').setAttribute('aria-pressed',String(!muted));
+ const soundOn=!muted&&!waitingForInput;
+ icon('sound',soundOn?'volume':'mute',soundOn?'소리 끄기':'소리 켜기');
+ $('sound').setAttribute('aria-pressed',String(soundOn));
  screen.setAttribute('aria-label',s.route.name+' · '+p.name+' · '+camera.querySelector('[aria-pressed=true]').textContent+' 시점. 드래그하여 둘러보기, 탭하여 조작부 숨기기');
  dirty=true;
 }
@@ -138,21 +141,37 @@ function view(i){
 }
 const rideVolume=()=>s.view===2?.62:.79+.165*s.dim;
 let audioRequest=0;
+const promptSound='화면을 누르면 주행음이 켜집니다';
 function syncAudio(){
  const request=++audioRequest;
- // User controls take effect even if the next animation frame never runs.
+ if(waitingForInput&&$('message').textContent===promptSound)$('message').style.opacity='0';
+ // A manual mute or pause wins over any outstanding play() promise.
  if(muted||!playing){
    audio.pause();
  }else{
+   waitingForInput=false;
    audio.volume=rideVolume();
-   audio.play().catch(()=>{
+   audio.play().catch(err=>{
      if(request!==audioRequest)return;
-     muted=true;
-     say('소리를 재생할 수 없습니다');
+     if(err.name==='NotAllowedError'){
+       // Keep sound enabled. Browsers may require a gesture on the first visit.
+       waitingForInput=true;
+       say(promptSound);
+     }else{
+       muted=true;
+       say('소리를 재생할 수 없습니다');
+     }
      reflect();
    });
  }
  reflect();
+}
+function unlockAudio(event){
+ if(!waitingForInput||muted||!playing)return;
+ // Leave the speaker, pause button and their shortcuts to their own handlers.
+ if(event.target.closest?.('#sound, #play')||event.metaKey||event.altKey||event.ctrlKey)return;
+ if(event.type==='keydown'&&(event.key.toLowerCase()==='m'||event.key===' '))return;
+ syncAudio();
 }
 function togglePlay(){
  playing=!playing;
@@ -160,7 +179,7 @@ function togglePlay(){
  syncAudio();
 }
 function sound(){
- muted=!muted;
+ muted=!muted&&!waitingForInput;
  if(!muted)playing=true;
  journey.setRunning(playing&&!seekActive);
  syncAudio();
@@ -185,9 +204,16 @@ function bind(){
    b.firstChild.src=thumbnails[r.profiles[0].src];
    b.onclick=()=>board(r);lines.append(b);
  });
+ const count=s.route.profiles.length;
+ seek.max=count*1000-1;
  s.route.profiles.forEach((p,i)=>{
+   if(i){
+     const tick=document.createElement('i');
+     tick.style.left=(100*i/count)+'%';
+     $('track').insertBefore(tick,$('knob'));
+   }
    const b=document.createElement('button');
-   b.innerHTML='<img alt=""><span></span>'+check;
+   b.innerHTML='<img alt=""><div><small aria-hidden="true">'+String(i+1).padStart(2,'0')+'</small><span class="placeName"></span></div>'+check;
    b.onclick=()=>jump(i);places.append(b);
  });
  reflectRoute();
@@ -195,6 +221,7 @@ function bind(){
  for(const [menu,button] of menus)button.onclick=()=>toggle(menu,button);
  $('play').onclick=togglePlay;
  $('sound').onclick=sound;
+ for(const type of ['pointerup','click','keydown'])document.addEventListener(type,unlockAudio,true);
  $('full').onclick=full;
  $('previous').onclick=()=>jump(s.idx-1);
  $('nextBtn').onclick=()=>jump(s.idx+1);
@@ -247,11 +274,11 @@ function bind(){
  document.addEventListener('keydown',e=>{
    if(e.metaKey||e.altKey||e.ctrlKey)return;
    const menu=e.target.closest('.menu');
-   if(menu===lines&&['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].includes(e.key)){
+   if((menu===lines||menu===places)&&['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].includes(e.key)){
      e.preventDefault();
-     const items=[...lines.querySelectorAll('button')],i=items.indexOf(e.target);
+     const items=[...menu.querySelectorAll('button')],i=items.indexOf(e.target);
      const step={ArrowDown:2,ArrowUp:-2,ArrowLeft:-1,ArrowRight:1}[e.key];
-     const target=Math.abs(step)===1?i-i%2+(step===1?1:0):(i+step+items.length)%items.length;
+     const target=menu===lines&&Math.abs(step)===1?i-i%2+(step===1?1:0):(i+step+items.length)%items.length;
      items[target].focus();
      return;
    }
@@ -309,7 +336,7 @@ function animate(t){
  }
  const run=playing&&!seekActive;
  if(run||dirty)sampleJourney();
- if(!muted&&playing){
+ if(!muted&&!waitingForInput&&playing){
    const vol=rideVolume();
    if(Math.abs(vol-audio.volume)>.001)audio.volume+= (vol-audio.volume)*Math.min(1,dt*12);
  }
@@ -350,18 +377,33 @@ async function loadPreviews(key,offset){
    tile.width=w;tile.height=h;
    tile.getContext('2d').drawImage(sheet,0,h*i,w,h,0,0,w,h);
    thumbnails[src]=tile.toDataURL('image/jpeg',.8);
+   previews[src]=tile;
    imgs[src]??=tile;
  });
 }
 async function improve(src,priority){
- if(requested.has(src))return;
- requested.add(src);
+ // Cap full-size images, including on long unattended journeys and rapid seeks.
+ const token=recent.get(src);
+ if(token){
+   recent.delete(src);
+   recent.set(src,token);
+   return;
+ }
+ const request={};
+ recent.set(src,request);
+ if(recent.size>4){
+   const oldest=recent.keys().next().value;
+   recent.delete(oldest);
+   imgs[oldest]=previews[oldest];
+ }
  try{
-   imgs[src]=await loadImage(src,priority);
+   const image=await loadImage(src,priority);
+   if(recent.get(src)!==request)return;
+   imgs[src]=image;
    if(s.profile.src===src)dirty=true;
  }catch{
    // Retain a moving preview even if the full-size image is unavailable.
-   requested.delete(src);
+   if(recent.get(src)===request)recent.delete(src);
  }
 }
 function prepareScenery(){
@@ -370,11 +412,14 @@ function prepareScenery(){
  improve(next.src,'low');
 }
 async function start(){
- // Full panoramas load on demand. Both preview strips are ready for instant jumps.
+ // Full panoramas load on demand. The preview strips are ready for instant jumps.
  improve(s.profile.src,'high');
  const shared=['cabin','portrait','square','trees'];
- await Promise.all([loadPreviews('previews',0),loadPreviews('previews2',20),
-                    ...shared.map(async k=>{imgs[k]=await loadImage(k)})]);
+ const sheets=['previews','previews2','previews3','previews4'];
+ await Promise.all([
+   ...sheets.map((key,i)=>loadPreviews(key,i*20)),
+   ...shared.map(async k=>{imgs[k]=await loadImage(k)})
+ ]);
  prepareScenery();
  const canvas=document.createElement('canvas');
  if(canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})){
@@ -386,7 +431,7 @@ async function start(){
      screen.append(canvas);
    }catch(err){console.warn(err);fallback()}
  }else fallback();
- bind();resize();reflect();progress();journey.setRunning(playing);
+ bind();resize();progress();journey.setRunning(playing);syncAudio();
  animate(performance.now());
  $('start').style.opacity='0';setTimeout(()=>$('start').remove(),500);
 }

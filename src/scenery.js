@@ -229,10 +229,7 @@ export class RideScene{
   this.bg=new T.Scene();
   this.eye=new T.Camera();
   this.facades={};
-  for(const [k,img] of Object.entries(assets)){
-    const tx=this.facades[k]=texture(img);
-    if(!['cabin','portrait','square','trees'].includes(k))tx.wrapS=T.MirroredRepeatWrapping;
-  }
+  for(const k of ['cabin','portrait','square','trees'])this.facades[k]=texture(assets[k]);
   this.facades.pole=makePole();
   const u=this.u={};
   for(let key of ['travel','stage','time','edge','skySpan','level','sea','zoom','aspect','frame','center','night','outer','turn','dim','phone','scaleCab'])u[key]={value:0};
@@ -288,17 +285,11 @@ export class RideScene{
    const setter={travel,turn:s.route.direction,stage,time,edge:p.edge,sea:p.water?1:0,night:p.dusk?1:0,
      autumn:p.autumn?1:0,winter:p.winter?1:0,aspect:wide,outer:+ext,phone:+portrait,dim:s.dim};
    for(let [k,v] of Object.entries(setter))u[k].value=v;
-   // Keep only the current panorama resident on the GPU during continuous play.
-   if(u.land.value!==this.facades[p.src]){
+   // Release the last texture and its CPU image when moving to a new panorama.
+   if(u.land.value?.image!==this.assets[p.src]){
      u.land.value?.dispose();
-     u.land.value=this.facades[p.src];
-     u.land.value.needsUpdate=true;
-   }
-   if(u.land.value.image!==this.assets[p.src]){
-     // The full-resolution texture needs a larger WebGL allocation.
-     u.land.value.dispose();
-     u.land.value.image=this.assets[p.src];
-     u.land.value.needsUpdate=true;
+     u.land.value=texture(this.assets[p.src]);
+     u.land.value.wrapS=T.MirroredRepeatWrapping;
    }
    u.cabin.value=this.facades[portrait?'portrait':square?'square':'cabin'];
    const a=portrait?.563:square?1:1.777;

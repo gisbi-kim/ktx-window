@@ -20,25 +20,27 @@ const segments = panoramas.map(p => p.src);
 const lineCount=routes.length/2;
 assert.equal(lineCount,8);
 assert.equal(new Set(routes.map(r=>r.from+'-'+r.to)).size,routes.length);
-assert.equal(new Set(segments).size,40);
+assert.equal(new Set(segments).size,80);
 for(const route of routes) {
-  assert.equal(route.profiles.length,5);
+  assert.equal(route.profiles.length,10);
   assert.equal(route.profiles.reduce((duration,p)=>duration+p.duration,0),cycleSeconds);
   assert.ok(route.profiles.every(p => p.name && p.speed > 0 && p.edge > .5 && p.edge < .8));
 }
 assert.equal(segments[0], 'seoul');
-assert.match(html,/rel="preload" href="assets\/previews.webp"/);
-assert.match(html,/rel="preload" href="assets\/previews2.webp"/);
+for(const sheet of ['previews','previews2','previews3','previews4']){
+  assert.ok(html.includes('rel="preload" href="assets/'+sheet+'.webp?v=ten"'));
+}
+assert.match(html,/id="sound"[^>]*aria-pressed="true"/);
 // Each preview is shared between outbound and inbound trains.
 assert.deepEqual(segments,[
-  'seoul','fields','hills','river','sunset',
-  'yongsan','gongju','jeongeup','naju','mokpo',
-  'gangneung','pyeongchang','hoengseong','yangpyeong','namsan',
-  'yeosu','suncheon','seomjin','jeonju','ichon',
-  'cheongnyangni','wonju','danyang','yeongju','andong',
-  'banpo','cheonan','miryang','changwon','jinju',
-  'pangyo','icheon','eumseong','chungju','mungyeong',
-  'pohang','gyeongju','daegu','daejeon','seoulwinter'
+  'seoul','gwanak','pyeongtaek','fields','okcheon','hills','gimcheon','river','haeundae','sunset',
+  'yongsan','anyang','oseong','gongju','nonsan','jeongeup','jangseong','naju','muan','mokpo',
+  'gangneung','daegwallyeong','pyeongchang','bongpyeong','hoengseong','seowonju','yongmun','yangpyeong','guri','namsan',
+  'yeosu','yulchon','suncheon','seomjin','gokseong','namwon','jeonju','iksan','cheonanriver','ichon',
+  'cheongnyangni','yangsu','jijeong','wonju','jecheon','danyang','jungnyeong','yeongju','pungsan','andong',
+  'banpo','cheonan','osong','yeongdong','gyeongsan','miryang','samnangjin','changwon','haman','jinju',
+  'pangyo','gyeonggi','gonjiam','icheon','gamgok','eumseong','dalcheon','chungju','suanbo','mungyeong',
+  'pohang','hyeongsan','gyeongju','geoncheon','daegu','chilgok','daejeon','chonanwinter','gwangmyeong','seoulwinter'
 ]);
 assert.match(html, /id="lineBtn"[^>]*aria-controls="lineMenu"/);
 assert.ok(ids.includes('lineMenu'));
@@ -64,7 +66,7 @@ const foreground = createJourney(() => now, () => .99);
 assert.equal(ride.read().profile.name,'서울 한강');
 ride.setRunning(true);
 foreground.setRunning(true);
-assert.equal(cycleSeconds, 162);
+assert.equal(cycleSeconds, 324);
 for (now = 0; now < 36000; now += 16) foreground.read();
 assert.equal(ride.read().idx, 1);
 assert.equal(ride.read().pos, 9 / 38);
@@ -77,7 +79,8 @@ ride.setRunning(true);
 now += 100000;
 assert.equal(ride.read().idx, 4);
 assert.equal(ride.read().pos, 5 / 31);
-now += 1653000;
+// Advance into a return service after crossing all eight outbound runs.
+now += (11*cycleSeconds+7-136)*1000;
 assert.equal(ride.read().route,routes[7]);
 assert.equal(ride.read().idx, 0);
 assert.equal(ride.read().pos, 7 / 27);
@@ -106,16 +109,20 @@ for(let i=0;i<routes.length;i+=2){
   assert.equal(forward.name,reverse.name);
   assert.equal(forward.direction,1);
   assert.equal(reverse.direction,-1);
-  assert.deepEqual(forward.profiles,panoramas.slice(i/2*5,i/2*5+5));
-  for(let k=0;k<5;k++){
+  assert.deepEqual(forward.profiles,panoramas.slice(i/2*10,i/2*10+10));
+  for(let k=0;k<10;k++){
     const {duration:out,...a}=forward.profiles[k];
-    const {duration:back,...b}=reverse.profiles[4-k];
+    const {duration:back,...b}=reverse.profiles[9-k];
     assert.deepEqual(a,b);
   }
   for(const route of [forward,reverse]){
     ride.selectRoute(route);
     assert.equal(ride.read().sceneryPos,route.direction===1?0:1);
-    for(let k=0;k<5;k++){
+    for(let k=0;k<10;k++){
+      ride.seek(k,0);
+      assert.equal(ride.read().profile,route.profiles[k]);
+      now+=route.profiles[k].duration*1000-1;
+      assert.equal(ride.read().profile,route.profiles[k]);
       ride.seek(k,.25);
       const before=ride.read();
       now+=1000;
@@ -155,7 +162,7 @@ for(let start=0;start<lineCount;start++){
     assert.equal(profile,route.profiles[0]);
     assert.notEqual(nextRoute.name,route.name);
     now+=cycleSeconds*1000-1;
-    assert.equal(trip.read().profile,route.profiles[4]);
+    assert.equal(trip.read().profile,route.profiles.at(-1));
     now++;
     assert.equal(trip.read().route,nextRoute);
     assert.equal(trip.read().entered,true);
@@ -180,8 +187,8 @@ for(let start=0;start<lineCount;start++){
     assert.equal(paused.entered,false);
     assert.equal(paused.time,0);
     assert.equal(paused.distance,0);
-    trip.seek(4,.5);
-    assert.equal(trip.read().profile,route.profiles[4]);
+    trip.seek(9,.5);
+    assert.equal(trip.read().profile,route.profiles.at(-1));
     trip.setRunning(true);
     now+=15500;
     assert.equal(trip.read().route,paused.nextRoute);
