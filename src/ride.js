@@ -3,23 +3,18 @@ import {RideScene} from './scenery.js';
 import {Outside} from './outside.js';
 import {LightRide} from './light.js';
 
-const profiles=[
- {name:'서울 한강',src:'seoul',edge:.598,water:true,speed:112,duration:27},
- {name:'아산 들녘',src:'fields',edge:.627,water:false,speed:286,duration:38},
- {name:'소백산 자락',src:'hills',edge:.647,water:false,speed:263,duration:34},
- {name:'낙동강',src:'river',edge:.575,water:true,speed:295,duration:32},
- {name:'부산 앞바다',src:'sunset',edge:.608,water:true,speed:128,duration:31}
-];
+import {createJourney,profiles} from './journey.js';
+const journey=createJourney();
 const $=id=>document.getElementById(id);
 const app=$('app'), screen=$('screen'), camera=$('cameraMenu'), route=$('routeMenu'), seek=$('seek');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let playing=!reduce, immersive=false, muted=true, seekActive=false, autoSwitch=false, lock=false;
+let playing=!reduce, immersive=false, muted=true, seekActive=false, transition=null;
 let renderer, basic, scene, exterior;
 const asset=(name)=>globalThis.embeddedRideFiles?.[name]||'assets/'+name;
 const imgs={}, audio=new Audio(asset('train.mp3'));
 audio.preload='auto';audio.loop=true;audio.volume=0;
 let targetX=0,targetY=0,dirty=true,zoom=1;
-const s={view:0,idx:0,profile:profiles[0],pos:0,speed:profiles[0].speed,distance:0,panX:0,panY:0,time:0,w:0,h:0,dim:0};
+const s={...journey.read(),view:0,panX:0,panY:0,w:0,h:0,dim:0};
 const icon=(id,node,label)=>{const b=$(id);b.querySelector('use').setAttribute('href','#'+node); b.setAttribute('aria-label',label);b.dataset.hint=label};
 const check='<svg class="check"><use href="#check"/></svg>';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -56,25 +51,36 @@ function progress(){
  seek.setAttribute('aria-valuetext',s.profile.name+' '+Math.floor(s.pos*100)+'%');
  $('velocity').textContent=Math.round(s.speed);
 }
-function locate(i,pos=0){
- s.idx=(i+5)%5; s.pos=pos;s.profile=profiles[s.idx];
- s.distance=s.profile.speed/3.6*s.profile.duration*s.pos;
- s.speed=s.profile.speed;
- s.dim=0;autoSwitch=false;reflect();progress();
+function sampleJourney(){
+ const previous=s.idx;
+ Object.assign(s,journey.read());
+ const elapsed=s.pos*s.profile.duration,remaining=s.profile.duration-elapsed;
+ const tunnel=s.view!==2&&renderer&&!reduce;
+ const enterTunnel=tunnel&&s.idx>0;
+ const exitTunnel=tunnel&&s.idx<profiles.length-1;
+ const shade=Math.max(exitTunnel?clamp((1.02-remaining)*4,0,1):0,
+                      s.entered&&enterTunnel?clamp((1.12-elapsed)*3,0,1):0);
+ s.dim=shade*shade*(3-2*shade);
+ // Sample fades at the destination time instead of replaying missed transitions.
+ const fadeSeconds=Math.min(exitTunnel?Infinity:remaining,
+                            s.entered&&!enterTunnel?elapsed:Infinity);
+ const opacity=!reduce&&fadeSeconds<.186?String(fadeSeconds/.186):'';
+ if(screen.style.opacity!==opacity)screen.style.opacity=opacity;
+ if(previous!==s.idx)reflect();
 }
 function fade(fn){
- if(lock)return;
  close();
  if(reduce){fn();return}
- lock=true;$('transition').style.opacity='1';
- setTimeout(()=>{fn();dirty=true;requestAnimationFrame(()=>requestAnimationFrame(()=>{$('transition').style.opacity='0';lock=false}))},186);
+ transition={until:performance.now()+186,apply:fn};
+ $('transition').style.opacity='1';
 }
 function jump(i){
- if(i===s.idx){close();return}
- fade(()=>locate(i,.012));
+ if(transition||i===s.idx){close();return}
+ journey.seek(i,.012);
+ fade(()=>{dirty=true});
 }
 function view(i){
- if(i===s.view){close();return}
+ if(transition||i===s.view){close();return}
  if(i===2&&!renderer){say('열차 외부 시점에는 WebGL이 필요합니다');close();return}
  fade(()=>{
    if(i===2&&!exterior)exterior=new Outside(renderer,imgs);
@@ -103,11 +109,13 @@ function syncAudio(){
 }
 function togglePlay(){
  playing=!playing;
+ journey.setRunning(playing&&!seekActive);
  syncAudio();
 }
 function sound(){
  muted=!muted;
  if(!muted)playing=true;
+ journey.setRunning(playing&&!seekActive);
  syncAudio();
 }
 async function full(){
@@ -142,10 +150,18 @@ function bind(){
  document.addEventListener('pointerdown',e=>{
    if(!e.target.closest('.menu, #place, #cameraBtn,#screen'))close()
  });
- seek.oninput=()=>{let t=Number(seek.value)/1000;locate(Math.floor(t),t%1)};
- seek.onpointerdown=()=>seekActive=true;
- window.addEventListener('pointerup',()=>seekActive=false);
- window.addEventListener('pointercancel',()=>seekActive=false);
+ seek.oninput=()=>{
+   const t=Number(seek.value)/1000;
+   journey.seek(Math.floor(t),t%1);
+   sampleJourney();progress();dirty=true;
+ };
+ seek.onpointerdown=()=>{seekActive=true;journey.setRunning(false)};
+ function finishSeek(){
+   if(!seekActive)return;
+   seekActive=false;journey.setRunning(playing);dirty=true;
+ }
+ window.addEventListener('pointerup',finishSeek);
+ window.addEventListener('pointercancel',finishSeek);
  seek.onpointermove=e=>{
    const rect=seek.getBoundingClientRect(),x=clamp(e.clientX-rect.left,0,rect.width-1);
    $('seekLabel').textContent=profiles[Math.floor(5*x/rect.width)].name;
@@ -189,8 +205,12 @@ function bind(){
    else if(key==='c')view((s.view+1)%3);
  });
  window.addEventListener('resize',resize);
- // Reset the visual clock only. The media element keeps looping in hidden tabs.
- document.addEventListener('visibilitychange',()=>{last=0});
+ // The clock keeps running during a hidden tab, even with no frames or timers.
+ document.addEventListener('visibilitychange',()=>{
+   finishSeek();
+   last=0;dirty=true;
+   if(!document.hidden){sampleJourney();progress()}
+ });
 }
 let last=0,quality=1,low=0,updates=0;
 function resize(){
@@ -207,7 +227,13 @@ function animate(t){
  if(document.hidden)return;
  const delta=last?(t-last)*.001:0;
  const dt=Math.min(.094,delta);last=t;
- const run=playing&&!seekActive&&!lock;
+ if(transition){
+   if(performance.now()<transition.until)return;
+   transition.apply();transition=null;
+   $('transition').style.opacity='0';
+ }
+ const run=playing&&!seekActive;
+ if(run||dirty)sampleJourney();
  if(!muted&&playing){
    const vol=rideVolume();
    if(Math.abs(vol-audio.volume)>.001)audio.volume+= (vol-audio.volume)*Math.min(1,dt*12);
@@ -217,19 +243,6 @@ function animate(t){
   if(renderer&&delta>.040&&delta<.14&&quality>.64){
      if(++low>25){quality*=.82;resize();low=0}
   }else low=Math.max(0,low-1);
-  s.time+=dt;
-  s.speed=s.profile.speed+Math.sin(s.time*.33)*2.6+Math.sin(s.time*.74)*1.05;
-  s.distance+=dt*s.speed/3.6;
-  s.pos+=dt/s.profile.duration;
-  const canTunnel=s.view!==2&&renderer&&!reduce;
-  if(s.pos>=1&&!lock){
-    if(canTunnel&&s.idx!==4){locate(s.idx+1);autoSwitch=true}
-    else {s.pos=.9999;fade(()=>locate(s.idx+1))}
-  }
-  const remaining=(1-s.pos)*s.profile.duration, elapsed=s.pos*s.profile.duration;
-  if(elapsed>1.13)autoSwitch=false;
-  const shade=Math.max((s.idx!==4?1:0)*clamp((1.02-remaining)*4,0,1),autoSwitch?clamp((1.12-elapsed)*3,0,1):0);
-  s.dim=canTunnel?shade*shade*(3-2*shade):0;
  }
  const f=1-Math.exp(-dt*12);
  s.panX+=(targetX-s.panX)*f;s.panY+=(targetY-s.panY)*f;
@@ -261,7 +274,7 @@ async function start(){
      screen.append(canvas);
    }catch(err){console.warn(err);fallback()}
  }else fallback();
- bind();resize();reflect();progress();
+ bind();resize();reflect();progress();journey.setRunning(playing);
  animate(performance.now());
  $('start').style.opacity='0';setTimeout(()=>$('start').remove(),500);
 }
