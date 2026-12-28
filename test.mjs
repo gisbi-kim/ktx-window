@@ -25,6 +25,14 @@ for(const route of routes) {
   assert.ok(route.profiles.every(p => p.name && p.speed > 0 && p.edge > .5 && p.edge < .8));
 }
 assert.equal(segments[0], 'seoul');
+assert.match(html,/rel="preload" href="assets\/previews.webp"/);
+// Preview strip rows correspond to the stops in the unshuffled route list.
+assert.deepEqual(segments,[
+  'seoul','fields','hills','river','sunset',
+  'yongsan','gongju','jeongeup','naju','mokpo',
+  'gangneung','pyeongchang','hoengseong','yangpyeong','namsan',
+  'yeosu','suncheon','seomjin','jeonju','ichon'
+]);
 assert.match(html, /id="lineBtn"[^>]*aria-controls="lineMenu"/);
 assert.ok(ids.includes('lineMenu'));
 assert.match(html, /id="seek"[^>]*value="0"/);

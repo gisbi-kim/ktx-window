@@ -7,7 +7,10 @@
 <title>KTX 창가 여행 · 경부선 · 호남선 · 강릉선 · 전라선</title>
 <meta name="description" content="네 개의 KTX 노선에서 강릉 바다와 평창 고원, 순천만, 목포대교 등 스무 곳의 가상 풍경을 감상하세요. 종착지에 도착하면 다음 열차로 여행이 이어집니다.">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=routes">
+<link rel="stylesheet" href="style.css?v=routes2">
+<link rel="preload" href="assets/previews.webp" as="image">
+<link rel="preload" href="assets/trees.webp" as="image">
+<link rel="preload" href="assets/square.webp" as="image">
 <link rel="preload" href="assets/cabin.webp" as="image" media="(min-aspect-ratio: 1/1)">
 <link rel="preload" href="assets/portrait.webp" as="image" media="(max-aspect-ratio: 1/1)">
 </head>
@@ -32,7 +35,6 @@
 <main id="app">
 <div id="screen" role="img" aria-label="KTX 창가에서 바라보는 가상 풍경"></div>
 <div id="transition"></div>
-<div id="loading" role="status" hidden></div>
 <div id="ui">
 <header>
 <div class="identity">
@@ -73,6 +75,6 @@
 <div id="message" role="status"></div>
 <div id="start"><span> KTX </span><div></div></div>
 </main>
-<script defer src="ride.js?v=routes"></script>
+<script defer src="ride.js?v=routes2"></script>
 </body>
 </html>

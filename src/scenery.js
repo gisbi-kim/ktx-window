@@ -220,6 +220,7 @@ function makePole(){
 }
 export class RideScene{
  constructor(assets){
+  this.assets=assets;
   this.scene=new T.Scene();
   this.bg=new T.Scene();
   this.eye=new T.Camera();
@@ -285,6 +286,12 @@ export class RideScene{
    if(u.land.value!==this.facades[p.src]){
      u.land.value?.dispose();
      u.land.value=this.facades[p.src];
+     u.land.value.needsUpdate=true;
+   }
+   if(u.land.value.image!==this.assets[p.src]){
+     // The full-resolution texture needs a larger WebGL allocation.
+     u.land.value.dispose();
+     u.land.value.image=this.assets[p.src];
      u.land.value.needsUpdate=true;
    }
    u.cabin.value=this.facades[portrait?'portrait':square?'square':'cabin'];

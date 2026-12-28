@@ -12,7 +12,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let playing=!reduce, immersive=false, muted=true, seekActive=false, transition=null;
 let renderer, basic, scene, exterior;
 const asset=(name)=>globalThis.embeddedRideFiles?.[name]||'assets/'+name;
-const imgs={}, audio=new Audio(asset('train.mp3'));
+const imgs={},thumbnails={},requested=new Set(),audio=new Audio(asset('train.mp3'));
 audio.preload='auto';audio.loop=true;audio.volume=0;
 let targetX=0,targetY=0,dirty=true,zoom=1;
 const s={...journey.read(),view:0,panX:0,panY:0,w:0,h:0,dim:0};
@@ -55,7 +55,7 @@ function reflectRoute(){
  });
  places.querySelectorAll('button').forEach((b,i)=>{
    const p=route.profiles[i];
-   b.querySelector('img').src=asset(p.src+'.webp');
+   b.querySelector('img').src=thumbnails[p.src];
    b.querySelector('span').textContent=p.name;
  });
 }
@@ -102,7 +102,10 @@ function sampleJourney(){
  const arriving=s.idx===s.route.profiles.length-1&&remaining<5;
  if(arriving&&!approaching&&playing&&!seekActive&&!immersive)say('다음 열차 · '+endpoints(s.nextRoute));
  approaching=arriving;
- if(previous!==s.profile)reflect();
+ if(previous!==s.profile){
+   prepareScenery();
+   reflect();
+ }
 }
 function fade(fn){
  close();
@@ -176,7 +179,7 @@ function bind(){
  routes.forEach(r=>{
    const b=document.createElement('button');
    b.innerHTML='<img alt=""><span><small>'+r.name+'</small>'+endpoints(r)+'</span><span class="upNext">다음 열차</span>'+check;
-   b.firstChild.src=asset(r.profiles[0].src+'.webp');
+   b.firstChild.src=thumbnails[r.profiles[0].src];
    b.onclick=()=>board(r);lines.append(b);
  });
  s.route.profiles.forEach((p,i)=>{
@@ -308,14 +311,6 @@ function animate(t){
  const f=1-Math.exp(-dt*12);
  s.panX+=(targetX-s.panX)*f;s.panY+=(targetY-s.panY)*f;
  if(dirty||t-updates>100){progress();updates=t}
- const img=imgs[s.profile.src];
- if(!img.complete||!img.naturalWidth){
-   if(dirty)$('loading').textContent=img.complete?'풍경을 불러오지 못했습니다':'풍경을 불러오는 중';
-   $('loading').hidden=false;
-   dirty=false;
-   return;
- }
- if(!$('loading').hidden)$('loading').hidden=true;
  if(renderer){
    scene.draw(renderer,s);
    if(s.view===2)exterior.draw(s,zoom);
@@ -328,20 +323,48 @@ function fallback(){
  camera.querySelector('[data-view="2"]').hidden=true;
  resize();reflect();
 }
+async function loadImage(key,priority='high'){
+ const img=new Image();
+ img.fetchPriority=priority;
+ img.src=asset(key+'.webp');
+ await img.decode();
+ return img;
+}
+async function loadPreviews(){
+ // The strip is arranged by route and stop in the order defined in journey.js.
+ const sheet=await loadImage('previews');
+ const stops=routes.flatMap(r=>r.profiles);
+ const w=sheet.width,h=sheet.height/stops.length;
+ stops.forEach(({src},i)=>{
+   const tile=document.createElement('canvas');
+   tile.width=w;tile.height=h;
+   tile.getContext('2d').drawImage(sheet,0,h*i,w,h,0,0,w,h);
+   thumbnails[src]=tile.toDataURL('image/jpeg',.8);
+   imgs[src]??=tile;
+ });
+}
+async function improve(src,priority){
+ if(requested.has(src))return;
+ requested.add(src);
+ try{
+   imgs[src]=await loadImage(src,priority);
+   if(s.profile.src===src)dirty=true;
+ }catch{
+   // Retain a moving preview even if the full-size image is unavailable.
+   requested.delete(src);
+ }
+}
+function prepareScenery(){
+ improve(s.profile.src,'high');
+ const next=s.route.profiles[s.idx+1]??s.nextRoute.profiles[0];
+ improve(next.src,'low');
+}
 async function start(){
- // Only the departure view and shared cabin textures block the first frame.
- const files=['cabin','portrait','square','trees',s.profile.src];
- function load(k,priority){
-   const img=imgs[k]=new Image();
-   img.fetchPriority=priority;
-   img.onload=img.onerror=()=>{if(s.profile.src===k)dirty=true};
-   img.src=asset(k+'.webp');
-   return img;
- }
- await Promise.all(files.map(k=>load(k,'high').decode()));
- for(const r of [s.route,...routes]){
-   for(const p of r.profiles)if(!imgs[p.src])load(p.src,r===s.route?'auto':'low');
- }
+ // No need to wait for twenty full-resolution panoramas before switching lines.
+ improve(s.profile.src,'high');
+ const shared=['cabin','portrait','square','trees'];
+ await Promise.all([loadPreviews(),...shared.map(async k=>{imgs[k]=await loadImage(k)})]);
+ prepareScenery();
  const canvas=document.createElement('canvas');
  if(canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})){
    try{

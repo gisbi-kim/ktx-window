@@ -30,7 +30,6 @@ button:active{scale:.94}
 #lineBtn{display:flex;align-items:center;gap:10px;letter-spacing:inherit;white-space:nowrap;height:var(--size);border-radius:100px;padding:0 15px 0 18px}
 #lineBtn svg.carat{width:17px;height:17px;stroke-width:2;transform:rotate(180deg);transition:transform .2s;opacity:.88}
 #lineBtn[aria-expanded=true] svg.carat{transform:rotate(0)}
-#loading{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;background:#13161ce3}
 .circle{width:var(--size);height:var(--size);border-radius:100%}
 .circle svg:not(.logo){width:48%;height:48%}
 footer{bottom:0;background:linear-gradient(to top,rgba(5,8,12,.78),rgba(6,8,12,.51) 38%,rgba(6,7,9,.19) 70%,transparent);padding-top:clamp(55px,10vh,180px);padding-bottom:calc(max(var(--bottom),env(safe-area-inset-bottom)) - 12px)}

@@ -52,10 +52,11 @@ python -m http.server 8080 --bind 127.0.0.1 --directory docs
 
 ## 개발과 배포
 
-- [src/journey.js](src/journey.js)는 노선과 풍경을 정의하고 재생 시간으로 현재 열차와 구간, 주행 거리를 계산합니다. [src/ride.js](src/ride.js)는 화면, 소리와 조작을 관리합니다. 첫 화면에 필요한 객실과 출발지부터 불러오고 나머지 풍경을 준비합니다.
+- [src/journey.js](src/journey.js)는 노선과 풍경을 정의하고 재생 시간으로 현재 열차와 구간, 주행 거리를 계산합니다. [src/ride.js](src/ride.js)는 화면, 소리와 조작을 관리합니다. 객실과 함께 모든 구간의 작은 이미지를 먼저 준비하고 현재 구간과 다음 구간의 고해상도 풍경을 불러옵니다. 연결이 느리면 작은 이미지로 주행하다가 원본이 준비되는 대로 선명해집니다.
 - [src/scenery.js](src/scenery.js)와 [src/light.js](src/light.js)는 각각 WebGL과 Canvas 2D 화면을 그립니다.
 - [src/outside.js](src/outside.js), [src/ktx.js](src/ktx.js), [src/track.js](src/track.js)는 외부 카메라와 열차, 선로를 구현합니다.
 - [docs](docs)에는 HTML과 CSS, 번들, 이미지, 주행음, 글꼴이 있습니다. 한국어 글꼴에는 화면에 사용하는 글자만 포함됩니다.
+- [previews.webp](docs/assets/previews.webp)는 위 표의 노선과 구간 순서대로 510×170 크기의 풍경 20장을 세로로 이어 붙인 이미지입니다. 풍경을 바꾸거나 순서를 변경할 때 이 파일도 함께 갱신합니다.
 
 소스 코드를 변경하면 Node.js 22 이상에서 다음 명령으로 번들을 갱신하고 검증합니다.
 
