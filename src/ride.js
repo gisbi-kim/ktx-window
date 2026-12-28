@@ -19,7 +19,7 @@ const asset=(name)=>globalThis.embeddedRideFiles?.[name]||'assets/'+name;
 const imgs={}, audio=new Audio(asset('train.mp3'));
 audio.preload='auto';audio.loop=true;audio.volume=0;
 let targetX=0,targetY=0,dirty=true,zoom=1;
-const s={view:0,idx:1,profile:profiles[1],pos:.072,speed:286,distance:0,panX:0,panY:0,time:0,w:0,h:0,dim:0};
+const s={view:0,idx:0,profile:profiles[0],pos:0,speed:profiles[0].speed,distance:0,panX:0,panY:0,time:0,w:0,h:0,dim:0};
 const icon=(id,node,label)=>{const b=$(id);b.querySelector('use').setAttribute('href','#'+node); b.setAttribute('aria-label',label);b.dataset.hint=label};
 const check='<svg class="check"><use href="#check"/></svg>';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -249,7 +249,7 @@ async function start(){
      screen.append(canvas);
    }catch(err){console.warn(err);fallback()}
  }else fallback();
- bind();resize();locate(1,.072);
+ bind();resize();reflect();progress();
  animate(performance.now());
  $('start').style.opacity='0';setTimeout(()=>$('start').remove(),500);
 }

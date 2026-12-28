@@ -43,7 +43,7 @@ footer{bottom:0;background:linear-gradient(to top,rgba(5,8,12,.78),rgba(6,8,12,.
 #place svg:not(.logo){width:19px;height:19px}
 #place svg.carat{height:17px;width:17px;stroke-width:2;transition:transform .2s;margin-left:3px;opacity:.85}
 #place[aria-expanded=true] .carat{transform:rotate(180deg)}
-.journey{position:relative;height:26px;display:grid;align-items:center;margin-top:clamp(9px,1.65vh,32px);--at:21%}
+.journey{position:relative;height:26px;display:grid;align-items:center;margin-top:clamp(9px,1.65vh,32px);--at:0%}
 #track{position:relative;height:3px;background:#ffffff50;border-radius:5px;box-shadow:0 1px 4px #0002;transition:height .2s}
 #track i,#knob{position:absolute;display:block;top:50%;transform:translate(-50%,-50%);background:white;border-radius:50%;width:6px;height:6px}
 #track i:nth-of-type(1){left:20%}#track i:nth-of-type(2){left:40%}#track i:nth-of-type(3){left:60%}#track i:nth-of-type(4){left:80%}
