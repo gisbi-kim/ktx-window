@@ -17,9 +17,10 @@ assert.equal(pkg.dependencies.three, JSON.parse(text('node_modules/three/package
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
 assert.equal(ids.length, new Set(ids).size, 'DOM IDs must be unique');
 const segments = panoramas.map(p => p.src);
-assert.equal(routes.length,8);
-assert.equal(new Set(routes.map(r=>r.from+'-'+r.to)).size,8);
-assert.equal(new Set(segments).size,20);
+const lineCount=routes.length/2;
+assert.equal(lineCount,8);
+assert.equal(new Set(routes.map(r=>r.from+'-'+r.to)).size,routes.length);
+assert.equal(new Set(segments).size,40);
 for(const route of routes) {
   assert.equal(route.profiles.length,5);
   assert.equal(route.profiles.reduce((duration,p)=>duration+p.duration,0),cycleSeconds);
@@ -27,12 +28,17 @@ for(const route of routes) {
 }
 assert.equal(segments[0], 'seoul');
 assert.match(html,/rel="preload" href="assets\/previews.webp"/);
+assert.match(html,/rel="preload" href="assets\/previews2.webp"/);
 // Each preview is shared between outbound and inbound trains.
 assert.deepEqual(segments,[
   'seoul','fields','hills','river','sunset',
   'yongsan','gongju','jeongeup','naju','mokpo',
   'gangneung','pyeongchang','hoengseong','yangpyeong','namsan',
-  'yeosu','suncheon','seomjin','jeonju','ichon'
+  'yeosu','suncheon','seomjin','jeonju','ichon',
+  'cheongnyangni','wonju','danyang','yeongju','andong',
+  'banpo','cheonan','miryang','changwon','jinju',
+  'pangyo','icheon','eumseong','chungju','mungyeong',
+  'pohang','gyeongju','daegu','daejeon','seoulwinter'
 ]);
 assert.match(html, /id="lineBtn"[^>]*aria-controls="lineMenu"/);
 assert.ok(ids.includes('lineMenu'));
@@ -72,7 +78,7 @@ now += 100000;
 assert.equal(ride.read().idx, 4);
 assert.equal(ride.read().pos, 5 / 31);
 now += 1653000;
-assert.equal(ride.read().route,routes[6]);
+assert.equal(ride.read().route,routes[7]);
 assert.equal(ride.read().idx, 0);
 assert.equal(ride.read().pos, 7 / 27);
 ride.seek(1, .5);
@@ -88,8 +94,8 @@ assert.equal(ride.read().pos, .5);
 ride.setRunning(true);
 now += 15500;
 assert.equal(ride.read().time, 0);
-assert.equal(ride.read().route,routes[1]);
-assert.equal(ride.read().profile.name,'부산 앞바다');
+assert.equal(ride.read().route,routes[9]);
+assert.equal(ride.read().profile.name,'안동 월영교');
 assert.equal(createJourney(() => now).read().time, 0);
 console.log('Journey clock passed hidden intervals, pause, seek, segment boundaries and repeated trains.');
 
@@ -121,16 +127,24 @@ for(let i=0;i<routes.length;i+=2){
     }
   }
 }
-console.log('Verified both directions and opposite scenery motion for all twenty places.');
+console.log('Verified both directions and opposite scenery motion for all',segments.length,'places.');
 
-// Test every line permutation and each initial direction for each line.
+// Exercise every first line with all 256 possible direction choices.
+// Move the requested line to index zero, then shuffle the remaining slots.
 const playlists=new Set();
 const departures=new Set();
-for(let a=0;a<4;a++)for(let b=0;b<3;b++)for(let c=0;c<2;c++){
- for(let mask=0;mask<16;mask++){
-  const choices=[a/4,b/3,c/2,...[1,2,4,8].map(bit=>(mask&bit) ? .25 : .75)];
+for(let start=0;start<lineCount;start++){
+ for(let mask=0;mask<2**lineCount;mask++){
+  const choices=[];
+  for(let i=lineCount-1;i>0;i--){
+    const j=i===start?0:i>start?i:1+(mask+i*3)%i;
+    choices.push((j+.5)/(i+1));
+  }
+  for(let k=0;k<lineCount;k++)choices.push((mask & (1<<k)) ? .25 : .75);
   const trip=createJourney(()=>now,()=>choices.shift());
   const first=trip.read().route;
+  assert.equal(first.name,routes[2*start].name);
+  assert.equal(choices.length,0);
   departures.add(first);
   const playlist=[];
   trip.setRunning(true);
@@ -147,11 +161,14 @@ for(let a=0;a<4;a++)for(let b=0;b<3;b++)for(let c=0;c<2;c++){
     assert.equal(trip.read().entered,true);
   }
   assert.equal(trip.read().route,first);
-  assert.equal(new Set(playlist).size,8);
+  assert.equal(new Set(playlist).size,routes.length);
   for(let i=0;i<playlist.length;i++){
-    const four=[0,1,2,3].map(n=>playlist[(i+n)%8].name);
-    assert.equal(new Set(four).size,4);
-    assert.equal(playlist[i].from,playlist[(i+4)%8].to);
+    const lines=Array.from({length:lineCount},(_,n)=>playlist[(i+n)%routes.length].name);
+    assert.equal(new Set(lines).size,lineCount);
+    const back=playlist[(i+lineCount)%routes.length];
+    assert.equal(playlist[i].name,back.name);
+    assert.equal(playlist[i].from,back.to);
+    assert.equal(playlist[i].to,back.from);
   }
   playlists.add(playlist.map(r=>r.from+'-'+r.to).join(','));
   trip.setRunning(false);
@@ -176,6 +193,6 @@ for(let a=0;a<4;a++)for(let b=0;b<3;b++)for(let c=0;c<2;c++){
   }
  }
 }
-assert.equal(departures.size,8);
-assert.equal(playlists.size,384);
-console.log('All 384 orders passed manual selection, automatic departures and long background intervals.');
+assert.equal(departures.size,routes.length);
+assert.equal(playlists.size,lineCount*2**lineCount);
+console.log(playlists.size,'sampled orders passed manual selection, automatic departures and long background intervals.');

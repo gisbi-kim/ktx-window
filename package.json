@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "경부선, 호남선, 강릉선, 전라선의 스무 풍경을 양방향으로 지나는 KTX 창가 여행 시뮬레이션",
+  "description": "8개 노선을 양방향으로 달리며 40곳의 풍경을 감상하는 KTX 창가 여행 시뮬레이션",
   "scripts": {
     "build": "esbuild src/ride.js --platform=browser --bundle --minify --target=es2021 --legal-comments=none --outfile=docs/ride.js",
     "test": "node test.mjs"

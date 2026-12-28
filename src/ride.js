@@ -341,11 +341,11 @@ async function loadImage(key,priority='high'){
  await img.decode();
  return img;
 }
-async function loadPreviews(){
- // The strip is arranged by route and stop in the order defined in journey.js.
- const sheet=await loadImage('previews');
- const w=sheet.width,h=sheet.height/panoramas.length;
- panoramas.forEach(({src},i)=>{
+async function loadPreviews(key,offset){
+ // Keep each strip under 4096 pixels high. Rows follow the order in journey.js.
+ const sheet=await loadImage(key);
+ const w=sheet.width,h=w/3;
+ panoramas.slice(offset,offset+sheet.height/h).forEach(({src},i)=>{
    const tile=document.createElement('canvas');
    tile.width=w;tile.height=h;
    tile.getContext('2d').drawImage(sheet,0,h*i,w,h,0,0,w,h);
@@ -370,10 +370,11 @@ function prepareScenery(){
  improve(next.src,'low');
 }
 async function start(){
- // No need to wait for twenty full-resolution panoramas before switching lines.
+ // Full panoramas load on demand. Both preview strips are ready for instant jumps.
  improve(s.profile.src,'high');
  const shared=['cabin','portrait','square','trees'];
- await Promise.all([loadPreviews(),...shared.map(async k=>{imgs[k]=await loadImage(k)})]);
+ await Promise.all([loadPreviews('previews',0),loadPreviews('previews2',20),
+                    ...shared.map(async k=>{imgs[k]=await loadImage(k)})]);
  prepareScenery();
  const canvas=document.createElement('canvas');
  if(canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})){

@@ -166,7 +166,7 @@ void main(){
 const sceneryFrag=`
  uniform sampler2D atlas;
  uniform vec2 slice;
- uniform float blurSize,tone,night,pole,autumn;
+ uniform float blurSize,tone,night,pole,autumn,winter;
  varying vec2 v;
  vec4 sprite(float u) {
     vec2 coord=vec2(slice.x+clamp(u,0.,1.)*slice.y,v.y);
@@ -194,6 +194,10 @@ const sceneryFrag=`
     }
     if(a.a<.003)discard;
     if(autumn>.5 && pole<.5)a.rgb=mix(a.rgb,vec3(a.g*1.29,a.g*.55,a.b*.7),.79);
+    if(winter>.5 && pole<.5){
+       float frost=smoothstep(.15,.48,a.g+.11*(1.-v.y));
+       a.rgb=mix(vec3(.18,.21,.25),vec3(.91,.94,1.),frost);
+    }
     a.rgb*=mix(vec3(1.),vec3(.85,.65,.55),night)*tone;
     gl_FragColor=a;
  }`;
@@ -235,6 +239,7 @@ export class RideScene{
   for(let key of ['shake','look','cover'])u[key]={value:new T.Vector2()};
   u.land={value:null};u.cabin={value:null};
   u.autumn={value:0};
+  u.winter={value:0};
   this.bg.add(surface(u,rock));
   this.objects=[];
   this.cabin=surface(u,cabFrag,cabVert,true,new T.PlaneGeometry(1,1,90,48));
@@ -280,7 +285,8 @@ export class RideScene{
    const wide=w/h, cabin=view===0;
    const ext=view===2;
    const stage=p.src==='fields'?1:p.water&&p.src!=='river'?0:2;
-   const setter={travel,turn:s.route.direction,stage,time,edge:p.edge,sea:p.water?1:0,night:p.dusk?1:0,autumn:p.autumn?1:0,aspect:wide,outer:+ext,phone:+portrait,dim:s.dim};
+   const setter={travel,turn:s.route.direction,stage,time,edge:p.edge,sea:p.water?1:0,night:p.dusk?1:0,
+     autumn:p.autumn?1:0,winter:p.winter?1:0,aspect:wide,outer:+ext,phone:+portrait,dim:s.dim};
    for(let [k,v] of Object.entries(setter))u[k].value=v;
    // Keep only the current panorama resident on the GPU during continuous play.
    if(u.land.value!==this.facades[p.src]){

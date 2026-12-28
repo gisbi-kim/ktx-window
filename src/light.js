@@ -44,12 +44,16 @@ export class LightRide{
       tiles(x-dx,top+f*dh*(1-p.edge),img.height*(p.edge+f*(1-p.edge)),img.height*(1-p.edge)/36,dh*(1-p.edge)/36);
    }
    if(!p.water){
+    ctx.save();
+    if(p.winter)ctx.filter='grayscale(1) brightness(1.8)';
+    else if(p.autumn)ctx.filter='sepia(.7) saturate(1.7) hue-rotate(-18deg)';
     for(let j=0;j<6;j++){
      let z=j%2?95:45;
      let tx=(((j*173-travel)%535+535)%535-268)*h/z+w*.5;
      let size=15*h/z;
      if(tx<w&&tx>-size)ctx.drawImage(this.a.trees,j%2?510:1060,0,528,724,tx,top+6*h/z-size,size*.8,size);
     }
+    ctx.restore();
    }
    const pole=w*.5+h*(((travel+76)%220+220)%220-110)/21;
    ctx.fillStyle='#4138316b';ctx.fillRect(w-pole,0,h*.042,h);

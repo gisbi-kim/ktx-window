@@ -41,16 +41,43 @@ const pairs=[
    {name:'구례 섬진강',src:'seomjin',edge:.644,water:true,speed:174},
    {name:'전주 한옥마을',src:'jeonju',edge:.68,water:true,speed:131},
    {name:'이촌 한강',src:'ichon',edge:.655,water:true,speed:106,dusk:true}
+ ]),
+ line('중앙선','청량리','안동',[
+   {name:'중랑천',src:'cheongnyangni',edge:.65,water:true,speed:97},
+   {name:'원주 치악산',src:'wonju',edge:.65,speed:238},
+   {name:'단양 도담삼봉',src:'danyang',edge:.662,water:true,speed:177},
+   {name:'영주 들녘',src:'yeongju',edge:.68,speed:215},
+   {name:'안동 월영교',src:'andong',edge:.657,water:true,speed:106,dusk:true}
+ ]),
+ line('경전선','서울','진주',[
+   {name:'반포 한강',src:'banpo',edge:.695,water:true,speed:108},
+   {name:'천안 배꽃길',src:'cheonan',edge:.662,speed:289},
+   {name:'밀양 영남루',src:'miryang',edge:.68,water:true,speed:183},
+   {name:'마산만',src:'changwon',edge:.644,water:true,speed:152},
+   {name:'진주 남강',src:'jinju',edge:.677,water:true,speed:98,dusk:true}
+ ]),
+ line('중부내륙선','판교','문경',[
+   {name:'판교 탄천',src:'pangyo',edge:.682,water:true,speed:101},
+   {name:'이천 황금들녘',src:'icheon',edge:.657,speed:190,autumn:true},
+   {name:'음성 과수원',src:'eumseong',edge:.744,speed:206,autumn:true},
+   {name:'충주호',src:'chungju',edge:.64,water:true,speed:183},
+   {name:'문경새재',src:'mungyeong',edge:.754,speed:109,autumn:true}
+ ]),
+ line('동해선','포항','서울',[
+   {name:'포항 일출',src:'pohang',edge:.584,water:true,speed:111,dusk:true},
+   {name:'경주 설원',src:'gyeongju',edge:.634,speed:193,winter:true},
+   {name:'대구 금호강',src:'daegu',edge:.656,water:true,speed:166},
+   {name:'대전 갑천',src:'daejeon',edge:.64,water:true,speed:277},
+   {name:'잠실 야경',src:'seoulwinter',edge:.623,water:true,speed:113,dusk:true}
  ])
 ];
 
 export const routes=pairs.flat();
-// Both directions share one row per location in the original preview strip.
+// Both directions share one preview and panorama per location.
 export const panoramas=pairs.flatMap(([forward])=>forward.profiles);
 
-// Randomize the four lines and their first directions once per visit. Running
-// the opposite directions in the same order keeps every four trips distinct,
-// even after manual selection, a long background interval or a cycle wrap.
+// Shuffle once per visit and flip each direction for the second pass.
+// The interval between services on the same line stays constant on wrap.
 export function createJourney(now=()=>performance.now(),random=Math.random){
  const shuffled=pairs.slice();
  for(let i=shuffled.length-1;i>0;i--){
