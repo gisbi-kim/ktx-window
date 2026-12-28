@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#171512">
 <title>KTX 창가 여행 · 경부선 · 호남선 · 강릉선 · 전라선</title>
-<meta name="description" content="네 개의 KTX 노선에서 강릉 바다와 평창 고원, 순천만, 목포대교 등 스무 곳의 가상 풍경을 감상하세요. 종착지에 도착하면 다음 열차로 여행이 이어집니다.">
+<meta name="description" content="서울과 부산, 용산과 목포, 강릉과 서울, 여수와 용산을 오가는 KTX 창가 여행입니다. 네 노선에서 원하는 방향을 고르고 스무 곳의 가상 풍경을 감상하세요.">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=routes2">
+<link rel="stylesheet" href="style.css?v=bothways">
 <link rel="preload" href="assets/previews.webp" as="image">
 <link rel="preload" href="assets/trees.webp" as="image">
 <link rel="preload" href="assets/square.webp" as="image">
@@ -63,7 +63,7 @@
 </div>
 <div class="journey"><div id="track"><div id="progress"></div><i></i><i></i><i></i><i></i><b id="knob"></b></div><input id="seek" type="range" min="0" max="4999" step="1" value="0" autocomplete="off" aria-label="여행 구간 탐색"><output id="seekLabel"></output></div>
 </footer>
-<section class="menu" id="lineMenu" hidden aria-label="노선 선택"><h2>노선 선택</h2></section>
+<section class="menu" id="lineMenu" hidden aria-label="노선과 방향 선택"><h2>노선과 방향 선택</h2></section>
 <section class="menu" id="cameraMenu" hidden aria-label="시점 선택">
 <h2>시점 선택</h2>
 <button data-view="0"><svg><use href="#seat"/></svg>창가 좌석</button>
@@ -75,6 +75,6 @@
 <div id="message" role="status"></div>
 <div id="start"><span> KTX </span><div></div></div>
 </main>
-<script defer src="ride.js?v=routes2"></script>
+<script defer src="ride.js?v=bothways"></script>
 </body>
 </html>

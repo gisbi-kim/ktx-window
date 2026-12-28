@@ -3,7 +3,7 @@ import {RideScene} from './scenery.js';
 import {Outside} from './outside.js';
 import {LightRide} from './light.js';
 
-import {createJourney,routes} from './journey.js';
+import {createJourney,routes,panoramas} from './journey.js';
 const journey=createJourney();
 const $=id=>document.getElementById(id);
 const app=$('app'), screen=$('screen'), camera=$('cameraMenu'), places=$('routeMenu'), seek=$('seek');
@@ -52,6 +52,8 @@ function reflectRoute(){
  lines.querySelectorAll('button').forEach((b,i)=>{
    b.setAttribute('aria-pressed',String(routes[i]===route));
    b.querySelector('.upNext').hidden=routes[i]!==nextRoute;
+   if(routes[i]===nextRoute)b.setAttribute('aria-description','다음 열차');
+   else b.removeAttribute('aria-description');
  });
  places.querySelectorAll('button').forEach((b,i)=>{
    const p=route.profiles[i];
@@ -102,7 +104,7 @@ function sampleJourney(){
  const arriving=s.idx===s.route.profiles.length-1&&remaining<5;
  if(arriving&&!approaching&&playing&&!seekActive&&!immersive)say('다음 열차 · '+endpoints(s.nextRoute));
  approaching=arriving;
- if(previous!==s.profile){
+ if(previous!==s.profile||previousRoute!==s.route){
    prepareScenery();
    reflect();
  }
@@ -178,7 +180,8 @@ function resizedFull(){
 function bind(){
  routes.forEach(r=>{
    const b=document.createElement('button');
-   b.innerHTML='<img alt=""><span><small>'+r.name+'</small>'+endpoints(r)+'</span><span class="upNext">다음 열차</span>'+check;
+   b.setAttribute('aria-label',r.name+' · '+endpoints(r));
+   b.innerHTML='<img alt=""><span class="trip"><small>'+r.name+'</small>'+endpoints(r)+'</span><span class="upNext">다음 열차</span>'+check;
    b.firstChild.src=thumbnails[r.profiles[0].src];
    b.onclick=()=>board(r);lines.append(b);
  });
@@ -244,6 +247,14 @@ function bind(){
  document.addEventListener('keydown',e=>{
    if(e.metaKey||e.altKey||e.ctrlKey)return;
    const menu=e.target.closest('.menu');
+   if(menu===lines&&['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].includes(e.key)){
+     e.preventDefault();
+     const items=[...lines.querySelectorAll('button')],i=items.indexOf(e.target);
+     const step={ArrowDown:2,ArrowUp:-2,ArrowLeft:-1,ArrowRight:1}[e.key];
+     const target=Math.abs(step)===1?i-i%2+(step===1?1:0):(i+step+items.length)%items.length;
+     items[target].focus();
+     return;
+   }
    if(menu&&['ArrowDown','ArrowUp'].includes(e.key)){
      e.preventDefault();
      const items=[...menu.querySelectorAll('button:not([hidden])')];
@@ -333,9 +344,8 @@ async function loadImage(key,priority='high'){
 async function loadPreviews(){
  // The strip is arranged by route and stop in the order defined in journey.js.
  const sheet=await loadImage('previews');
- const stops=routes.flatMap(r=>r.profiles);
- const w=sheet.width,h=sheet.height/stops.length;
- stops.forEach(({src},i)=>{
+ const w=sheet.width,h=sheet.height/panoramas.length;
+ panoramas.forEach(({src},i)=>{
    const tile=document.createElement('canvas');
    tile.width=w;tile.height=h;
    tile.getContext('2d').drawImage(sheet,0,h*i,w,h,0,0,w,h);

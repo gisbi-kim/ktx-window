@@ -22,15 +22,17 @@ export class LightRide{
    this.ctx.setTransform(d,0,0,d,0,0);
  }
  draw(s){
-   const {w,h,time,view,profile:p,distance,pos,panX,panY}=s,ratio=w/h,portrait=ratio<.765,square=!portrait&&ratio<1.31;
+   const {w,h,time,view,profile:p,travel,sceneryPos,panX,panY}=s,ratio=w/h,portrait=ratio<.765,square=!portrait&&ratio<1.31;
    const ctx=this.ctx,img=this.a[p.src];
    const dh=Math.max(h,w/2.5)*(view?1.05:.88);
    const dw=dh*3,y=h*.45-dh*(.48+panY*.42);
-   const x=w*.5-dw*(.5+.34*(pos-.5)+panX*.27);
+   const x=w*.5-dw*(.5+.34*(sceneryPos-.5)+panX*.27);
    function tiles(left,top,sy,sh,hh){
-     for(let j=-1;j<=1;j++){
-       ctx.save();ctx.translate(left+j*dw+(j?dw:0),top);
-       if(j)ctx.scale(-1,1);
+     const first=Math.floor(-left/dw),last=Math.floor((w-left)/dw);
+     for(let j=first;j<=last;j++){
+       const mirrored=j%2!==0;
+       ctx.save();ctx.translate(left+j*dw+(mirrored?dw:0),top);
+       if(mirrored)ctx.scale(-1,1);
        ctx.drawImage(img,0,sy,img.width,sh,0,0,dw+1,hh+1);ctx.restore();
      }
    }
@@ -38,18 +40,18 @@ export class LightRide{
    tiles(x,y,0,img.height,dh);
    const top=y+p.edge*dh;
    for(let i=0;i<36;i++){
-      const f=i/36,dx=distance*h*(p.water?.0037:.0092)*f;
-      tiles(x-(dx%dw),top+f*dh*(1-p.edge),img.height*(p.edge+f*(1-p.edge)),img.height*(1-p.edge)/36,dh*(1-p.edge)/36);
+      const f=i/36,dx=travel*h*(p.water?.0037:.0092)*f;
+      tiles(x-dx,top+f*dh*(1-p.edge),img.height*(p.edge+f*(1-p.edge)),img.height*(1-p.edge)/36,dh*(1-p.edge)/36);
    }
    if(!p.water){
     for(let j=0;j<6;j++){
      let z=j%2?95:45;
-     let tx=(((j*173-distance)%535+535)%535-268)*h/z+w*.5;
+     let tx=(((j*173-travel)%535+535)%535-268)*h/z+w*.5;
      let size=15*h/z;
      if(tx<w&&tx>-size)ctx.drawImage(this.a.trees,j%2?510:1060,0,528,724,tx,top+6*h/z-size,size*.8,size);
     }
    }
-   const pole=w*.5+h*(((distance+76)%220)-110)/21;
+   const pole=w*.5+h*(((travel+76)%220+220)%220-110)/21;
    ctx.fillStyle='#4138316b';ctx.fillRect(w-pole,0,h*.042,h);
    if(view)return;
    const photo=portrait?this.portrait:square?this.square:this.cabin;

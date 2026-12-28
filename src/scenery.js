@@ -125,7 +125,7 @@ void main(){
 }`;
 const tunnelFrag=`
  uniform sampler2D cabin;
- uniform float time,dim,aspect,zoom;
+ uniform float time,dim,aspect,zoom,turn;
  uniform vec2 look;
  varying vec2 v;
  float streak(vec2 p,vec2 width){
@@ -134,7 +134,7 @@ const tunnelFrag=`
  }
  void main(){
    vec2 r=(v-.5)*vec2(aspect,1.)*zoom+look;
-   float sx=fract((r.x+time*6.2)*.52)-.5;
+   float sx=fract((r.x+turn*time*6.2)*.52)-.5;
    vec3 concrete=mix(vec3(.084,.077,.07),vec3(.025,.025,.032),smoothstep(-.06,.35,r.y));
    concrete*=.94+.027*sin(234.*r.y)+.03*cos(79.*r.y);
    concrete+=.036*(1.-smoothstep(.06,.34,abs(sx)));
@@ -275,12 +275,12 @@ export class RideScene{
   cluster(119,19,-12.,3.6,24,4,.93,223);
  }
  update(s){
-   const u=this.u, {w,h,view,profile:p,pos,distance,time,panX,panY}=s;
+   const u=this.u, {w,h,view,profile:p,sceneryPos,travel,time,panX,panY}=s;
    const portrait=w/h<.765,square=!portrait&&w/h<1.31;
    const wide=w/h, cabin=view===0;
    const ext=view===2;
    const stage=p.src==='fields'?1:p.water&&p.src!=='river'?0:2;
-   const setter={travel:distance,stage,time,edge:p.edge,sea:p.water?1:0,night:p.dusk?1:0,autumn:p.autumn?1:0,aspect:wide,outer:+ext,phone:+portrait,dim:s.dim};
+   const setter={travel,turn:s.route.direction,stage,time,edge:p.edge,sea:p.water?1:0,night:p.dusk?1:0,autumn:p.autumn?1:0,aspect:wide,outer:+ext,phone:+portrait,dim:s.dim};
    for(let [k,v] of Object.entries(setter))u[k].value=v;
    // Keep only the current panorama resident on the GPU during continuous play.
    if(u.land.value!==this.facades[p.src]){
@@ -310,12 +310,12 @@ export class RideScene{
    u.skySpan.value=.381;
    u.zoom.value=ext?.90:cabin?(portrait?.95:1.)/Math.max(cy,wide/1.95):.715/Math.max(1.,wide/2.1);
    const travelRange=p.span??(p.water?.42:.5);
-   u.center.value=.5+travelRange*(pos-.5);
-   if(p.src==='sunset')u.center.value=.31+pos*(.674-.185*Math.min(1.65,wide*u.zoom.value*(cabin?.765:1)));
+   u.center.value=.5+travelRange*(sceneryPos-.5);
+   if(p.src==='sunset')u.center.value=.31+sceneryPos*(.674-.185*Math.min(1.65,wide*u.zoom.value*(cabin?.765:1)));
    this.cabin.visible=cabin;
    this.tunnel.visible=s.dim>.001;
    for(const o of this.objects){
-     let x=o.x-distance;
+     let x=o.x-travel;
      x-=Math.round(x/o.repeat)*o.repeat;
      const bound=(wide*u.zoom.value*.51+Math.abs(panX)+.01)*o.z+o.width*.55;
      o.mesh.visible=!ext&&Math.abs(x)<bound&&(!p.water||o.pole);

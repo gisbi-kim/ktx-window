@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { build } from 'esbuild';
-import { createJourney, cycleSeconds, routes } from './src/journey.js';
+import { createJourney, cycleSeconds, routes, panoramas } from './src/journey.js';
 
 const text = file => readFileSync(file, 'utf8');
 const html = text('docs/index.html');
@@ -16,8 +16,9 @@ assert.ok(readFileSync('docs/ride.js').equals(Buffer.from(result.outputFiles[0].
 assert.equal(pkg.dependencies.three, JSON.parse(text('node_modules/three/package.json')).version);
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
 assert.equal(ids.length, new Set(ids).size, 'DOM IDs must be unique');
-const segments = routes.flatMap(r => r.profiles.map(p => p.src));
-assert.equal(routes.length,4);
+const segments = panoramas.map(p => p.src);
+assert.equal(routes.length,8);
+assert.equal(new Set(routes.map(r=>r.from+'-'+r.to)).size,8);
 assert.equal(new Set(segments).size,20);
 for(const route of routes) {
   assert.equal(route.profiles.length,5);
@@ -26,7 +27,7 @@ for(const route of routes) {
 }
 assert.equal(segments[0], 'seoul');
 assert.match(html,/rel="preload" href="assets\/previews.webp"/);
-// Preview strip rows correspond to the stops in the unshuffled route list.
+// Each preview is shared between outbound and inbound trains.
 assert.deepEqual(segments,[
   'seoul','fields','hills','river','sunset',
   'yongsan','gongju','jeongeup','naju','mokpo',
@@ -71,7 +72,7 @@ now += 100000;
 assert.equal(ride.read().idx, 4);
 assert.equal(ride.read().pos, 5 / 31);
 now += 1653000;
-assert.equal(ride.read().route,routes[3]);
+assert.equal(ride.read().route,routes[6]);
 assert.equal(ride.read().idx, 0);
 assert.equal(ride.read().pos, 7 / 27);
 ride.seek(1, .5);
@@ -87,25 +88,58 @@ assert.equal(ride.read().pos, .5);
 ride.setRunning(true);
 now += 15500;
 assert.equal(ride.read().time, 0);
-assert.equal(ride.read().route,routes[0]);
+assert.equal(ride.read().route,routes[1]);
+assert.equal(ride.read().profile.name,'부산 앞바다');
 assert.equal(createJourney(() => now).read().time, 0);
 console.log('Journey clock passed hidden intervals, pause, seek, segment boundaries and repeated trains.');
 
-// Every permutation of four trains should be reachable, with each station of
-// departure shown at zero and with no repeats until the playlist wraps.
+for(let i=0;i<routes.length;i+=2){
+  const forward=routes[i],reverse=routes[i+1];
+  assert.equal(forward.from,reverse.to);
+  assert.equal(forward.to,reverse.from);
+  assert.equal(forward.name,reverse.name);
+  assert.equal(forward.direction,1);
+  assert.equal(reverse.direction,-1);
+  assert.deepEqual(forward.profiles,panoramas.slice(i/2*5,i/2*5+5));
+  for(let k=0;k<5;k++){
+    const {duration:out,...a}=forward.profiles[k];
+    const {duration:back,...b}=reverse.profiles[4-k];
+    assert.deepEqual(a,b);
+  }
+  for(const route of [forward,reverse]){
+    ride.selectRoute(route);
+    assert.equal(ride.read().sceneryPos,route.direction===1?0:1);
+    for(let k=0;k<5;k++){
+      ride.seek(k,.25);
+      const before=ride.read();
+      now+=1000;
+      const after=ride.read();
+      assert.ok(after.pos>before.pos && after.distance>before.distance && after.speed>0);
+      assert.equal(Math.sign(after.travel-before.travel),route.direction);
+      assert.equal(Math.sign(after.sceneryPos-before.sceneryPos),route.direction);
+      assert.equal(after.profile,route.profiles[k]);
+    }
+  }
+}
+console.log('Verified both directions and opposite scenery motion for all twenty places.');
+
+// Test every line permutation and each initial direction for each line.
 const playlists=new Set();
+const departures=new Set();
 for(let a=0;a<4;a++)for(let b=0;b<3;b++)for(let c=0;c<2;c++){
-  const choices=[a/4,b/3,c/2];
+ for(let mask=0;mask<16;mask++){
+  const choices=[a/4,b/3,c/2,...[1,2,4,8].map(bit=>(mask&bit) ? .25 : .75)];
   const trip=createJourney(()=>now,()=>choices.shift());
   const first=trip.read().route;
+  departures.add(first);
   const playlist=[];
   trip.setRunning(true);
   for(let i=0;i<routes.length;i++){
     const {route,nextRoute,time,profile}=trip.read();
-    playlist.push(route.name);
+    playlist.push(route);
     assert.equal(time,0);
     assert.equal(profile,route.profiles[0]);
-    assert.notEqual(nextRoute,route);
+    assert.notEqual(nextRoute.name,route.name);
     now+=cycleSeconds*1000-1;
     assert.equal(trip.read().profile,route.profiles[4]);
     now++;
@@ -113,8 +147,13 @@ for(let a=0;a<4;a++)for(let b=0;b<3;b++)for(let c=0;c<2;c++){
     assert.equal(trip.read().entered,true);
   }
   assert.equal(trip.read().route,first);
-  assert.equal(new Set(playlist).size,4);
-  playlists.add(playlist.join(','));
+  assert.equal(new Set(playlist).size,8);
+  for(let i=0;i<playlist.length;i++){
+    const four=[0,1,2,3].map(n=>playlist[(i+n)%8].name);
+    assert.equal(new Set(four).size,4);
+    assert.equal(playlist[i].from,playlist[(i+4)%8].to);
+  }
+  playlists.add(playlist.map(r=>r.from+'-'+r.to).join(','));
   trip.setRunning(false);
   for(const route of routes){
     trip.selectRoute(route);
@@ -130,11 +169,13 @@ for(let a=0;a<4;a++)for(let b=0;b<3;b++)for(let c=0;c<2;c++){
     now+=15500;
     assert.equal(trip.read().route,paused.nextRoute);
     trip.selectRoute(route);
-    now+=(4*123+1)*cycleSeconds*1000+6000;
+    now+=(routes.length*123+1)*cycleSeconds*1000+6000;
     assert.equal(trip.read().route,paused.nextRoute);
     assert.equal(trip.read().time,6);
     trip.setRunning(false);
   }
+ }
 }
-assert.equal(playlists.size,24);
-console.log('All 24 route orders passed manual selection, automatic departures and long background intervals.');
+assert.equal(departures.size,8);
+assert.equal(playlists.size,384);
+console.log('All 384 orders passed manual selection, automatic departures and long background intervals.');

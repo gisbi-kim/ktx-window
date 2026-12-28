@@ -6,10 +6,14 @@ for(const duration of durations)starts.push(starts[starts.length-1]+duration);
 export const cycleSeconds=starts[starts.length-1];
 
 function line(name,from,to,stops){
- const profiles=stops.map((p,i)=>({...p,duration:durations[i]}));
- return {name,from,to,profiles};
+ // Timing belongs to each slot in the trip. Scenery and speed belong to the place.
+ const timed=places=>places.map((p,i)=>({...p,duration:durations[i]}));
+ return [
+   {name,from,to,direction:1,profiles:timed(stops)},
+   {name,from:to,to:from,direction:-1,profiles:timed(stops.slice().reverse())}
+ ];
 }
-export const routes=[
+const pairs=[
  line('경부선','서울','부산',[
    {name:'서울 한강',src:'seoul',edge:.598,water:true,speed:112,span:.385},
    {name:'아산 들녘',src:'fields',edge:.627,speed:286,span:.588},
@@ -40,14 +44,25 @@ export const routes=[
  ])
 ];
 
-// Shuffle once per visit. Even when a tab sleeps through several trains,
-// a single elapsed-time lookup finds the same service as continuous playback.
+export const routes=pairs.flat();
+// Both directions share one row per location in the original preview strip.
+export const panoramas=pairs.flatMap(([forward])=>forward.profiles);
+
+// Randomize the four lines and their first directions once per visit. Running
+// the opposite directions in the same order keeps every four trips distinct,
+// even after manual selection, a long background interval or a cycle wrap.
 export function createJourney(now=()=>performance.now(),random=Math.random){
- const order=routes.slice();
- for(let i=order.length-1;i>0;i--){
+ const shuffled=pairs.slice();
+ for(let i=shuffled.length-1;i>0;i--){
    const j=Math.floor(random()*(i+1));
-   [order[i],order[j]]=[order[j],order[i]];
+   [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
  }
+ const first=[],second=[];
+ for(const pair of shuffled){
+   const i=random()<.5?1:0;
+   first.push(pair[i]);second.push(pair[1-i]);
+ }
+ const order=first.concat(second);
  const routeMs=cycleSeconds*1000;
  let offsetMs=0,startedAt=null,lastSeek=0;
  function position(at){
@@ -85,7 +100,11 @@ export function createJourney(now=()=>performance.now(),random=Math.random){
      2.6/.33*(Math.cos(.33*start)-Math.cos(.33*time))+
      1.05/.74*(Math.cos(.74*start)-Math.cos(.74*time)))/3.6;
    const entered=train*routeMs+start*1000>lastSeek;
-   return {route,nextRoute,idx,profile,pos:elapsed/profile.duration,time,speed,distance,entered};
+   const pos=elapsed/profile.duration;
+   // The scrubber and odometer always advance. Only the world reverses.
+   const sceneryPos=route.direction===1?pos:1-pos;
+   const travel=route.direction*distance;
+   return {route,nextRoute,idx,profile,pos,sceneryPos,travel,time,speed,distance,entered};
  }
  return {read,seek,setRunning,selectRoute};
 }
